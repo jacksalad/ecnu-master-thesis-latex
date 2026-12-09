@@ -1,0 +1,32 @@
+\documentclass[UTF8,zihao=-4,twoside,openany,fontset=fandol]{ctexbook}
+\usepackage{ecnuthesis}
+\input{meta}
+
+\begin{document}
+\hypersetup{pageanchor=false}
+\makecover
+\makecoveren
+\makedeclaration
+\makecommittees{\committeetable{
+  委员姓名 & 职称 & 工作单位 & 主席 \\
+  委员姓名 & 职称 & 工作单位 & 委员 \\
+}}
+
+\clearpage
+\pagenumbering{Roman}
+\hypersetup{pageanchor=true}
+\cnabstract{在此简述研究问题、研究方法与主要结论。定稿时，将这段文字和下方关键词替换为论文的实际内容。}
+           {关键词一；关键词二；关键词三}
+\enabstract{State the research question, describe the approach, and summarize the main findings. Replace this paragraph and the keywords with the English abstract of your thesis.}
+           {First keyword; Second keyword; Third keyword}
+\tableofcontents
+\ECNUlistoffiguresandtables
+
+\clearpage
+\pagenumbering{arabic}
+\input{chapters/example}
+\bibliography{refs}
+% 如需附录，取消下一行的注释，并在其后填写内容。
+% \appendixchapter{补充材料}
+\acknowledgements[致谢]{在此感谢对研究和论文写作给予帮助的个人与单位。}
+\end{document}

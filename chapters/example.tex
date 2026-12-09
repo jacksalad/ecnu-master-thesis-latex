@@ -1,0 +1,32 @@
+\chapter{正文示例}
+\section{研究问题}
+在此介绍研究背景，说明本文拟回答的问题。引用他人的论述时，在相应语句后标注文献。例如，关于文档结构与排版的说明可参见 Lamport 的著作\cite{lamport1994}。
+
+\section{材料与方法}
+\subsection{符号与公式}
+在此说明材料与方法。以算术平均值为例，\tabref{tab:symbols}列出符号，式~\eqref{eq:mean}给出定义。
+\begin{table}[htbp]
+  \centering
+  \caption{符号说明}\label{tab:symbols}
+  \begin{tabular}{cl}
+    \toprule
+    符号 & 含义 \\
+    \midrule
+    $n$   & 观测值的个数 \\
+    $x_i$ & 第 $i$ 个观测值 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+\begin{equation}
+  \bar{x} = \frac{1}{n}\sum_{i=1}^{n}x_i .
+  \label{eq:mean}
+\end{equation}
+
+\subsection{结果展示}
+\figref{fig:values}展示三个示例值。正式写作时，在此描述图中值得关注的差异，并说明其意义。
+\begin{figure}[htbp]
+  \centering
+  \ECNUbarchart[height=2.3cm]{甲=2,乙=4,丙=6}
+  \caption{三个观测值的示例}\label{fig:values}
+  \ECNUencaption{Three illustrative observations}
+\end{figure}

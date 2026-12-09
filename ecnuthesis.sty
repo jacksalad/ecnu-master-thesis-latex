@@ -1,0 +1,1237 @@
+%% ecnuthesis.sty — 华东师范大学学位论文排版样式（非官方，按官方规范自行实现）
+%% 依据：《华东师范大学博士、硕士学位论文基本格式要求》
+%%       2021 年《华东师范大学全日制研究生手册》"培养要求与学位授予"
+%%       官方样张（研究生院 / 各院系转载件，出处见 README.md）
+%% 编译：XeLaTeX（TeX Live 2023+）。本文件不依赖任何第三方"学位论文模板"。
+%%
+%% 版式数值如需调整，只改本文件。常用开关见 \ECNUsetup 的键（"二、可配置信息"）。
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{ecnuthesis}[2026/12/01 v1.0 ECNU thesis layout, hand-built, portable fonts]
+
+\RequirePackage{keyval}
+% expl3：kernel 自带的只是子集，\int_max:nn / \int_div:nn 等（l3int）
+% 不在其中，不显式加载会报 Undefined control sequence。
+\RequirePackage{expl3}
+\RequirePackage{graphicx}
+% 品牌色：很多用户第一件事就是画图，没有颜色定义就得自己去 meta.tex 里补
+\RequirePackage{xcolor}
+\definecolor{ecnu}{RGB}{154,30,51}        % 华师红（校徽主色）
+\definecolor{ecnu-light}{RGB}{214,150,165}% 浅色（图表次要系列）
+\definecolor{ecnu-dark}{RGB}{96,18,32}    % 深色（深色背景/标题条）
+% xeCJKfntef 提供 \CJKunderline：中文多行也能逐行画下划线（封面长题目要用）
+\RequirePackage{xeCJKfntef}
+\RequirePackage{geometry}
+\RequirePackage{fancyhdr}
+\RequirePackage{titletoc}
+\RequirePackage{caption}
+\RequirePackage{array}
+\RequirePackage{zhnumber}      % 数字转中文（chapref 用）
+\RequirePackage{booktabs}
+\RequirePackage{longtable}     % 长表格跨页（表头自动重复）
+\RequirePackage{amsmath}
+% 脚注：官方规定"注释序号用右上标 1，2，3……每页单独排序"。
+% book 类默认每章重新编号，这里改成每页重新编号（社科类论文脚注多，必须符合）。
+\RequirePackage[perpage]{footmisc}
+% 脚注正文不缩进：序号在版心左缘，后面直接接文字（Typst 侧 footnote.entry(indent: 0pt) 同）
+\renewcommand{\@makefntext}[1]{%
+  \setlength{\parindent}{0pt}\noindent\@makefnmark #1}
+% book 类默认 \flushbottom：页面竖直间距会被拉伸到撑满版心。
+% 论文里图表较多，被拉伸的竖直间距既不美观，也会报一串 Underfull \vbox。
+% 改用 \raggedbottom 让页面底部自然留白，行距、字号、版心边距都不受影响。
+\raggedbottom
+% GB/T 7714-2015 参考文献宏包（natbib 顺序编码制）。放在 hyperref 之前：
+% natbib 需要先于 hyperref 加载，超链接才能正确包裹引用标注。
+% 引用标注样式由 \ECNUcitestyle 统一设置（见"十、结尾部分"），导言区不必再写。
+\RequirePackage{gbt7714}
+\RequirePackage{hyperref}
+
+%==========================================================
+% 〇、字体：按"字体文件是否存在"自动探测，Windows / macOS / Linux / Overleaf 都能编译
+%
+%   v0.x 的三个隐藏 bug 都出在这一节，改动前务必读完：
+%   1) 只调 \setCJKmainfont 不够。文档类用的是 fontset=fandol，ctex 把 \songti、
+%      \heiti、\kaishu、\fangsong 指向的是 zhsong / zhhei / zhkai / zhfs 四个
+%      "命名族"。不重新声明这四个族，页眉、目录、封面、标题排出来的仍是 Fandol
+%      （Windows 上也一样），生僻字在标题里就是空框。
+%   2) newtxmath 在加载时快照 \rmdefault 作为公式里的 operators 字体（数字、
+%      \mathrm、\log）。它必须排在 \setmainfont 之后，否则公式里的数字是 Latin Modern。
+%   3) SimHei、FandolHei 没有粗体字形时不加 AutoFakeBold，"粗黑体"标题实际是常规字重。
+%
+%   需要手动指定时，在 \usepackage{ecnuthesis} 之后直接
+%   \setCJKmainfont{...} / \setmainfont{...} 覆盖即可。
+%==========================================================
+\ifXeTeX\else\ifLuaTeX\else
+  \PackageError{ecnuthesis}{本模板需要用 XeLaTeX 或 LuaLaTeX 编译}{请改用 xelatex main.tex}
+\fi\fi
+
+% ---------- 西文正文：Times New Roman（官方要求）----------
+% Windows / macOS 自带真正的 Times New Roman；其余平台用 TeX Live 自带的
+% TeX Gyre Termes（与 Times 度量兼容，Overleaf 同款）。TeX 自带字体必须按"文件名"引用。
+% 注意 fontspec 的 \IfFontExistsTF 不能嵌在 \IfFileExists 里（前者内部会再调
+% \IfFileExists，而后者不可重入，会把整个 .sty 吞成一个参数）。
+\newif\ifecnu@tnr
+\IfFileExists{C:/Windows/Fonts/times.ttf}{\ecnu@tnrtrue}{}
+% macOS 自带 Times New Roman；用 Songti.ttc 的存在作为"现代 macOS"的判据
+\IfFileExists{/System/Library/Fonts/Supplemental/Songti.ttc}{\ecnu@tnrtrue}{}
+\IfFileExists{/System/Library/Fonts/STHeiti Medium.ttc}{\ecnu@tnrtrue}{}
+\ifecnu@tnr
+  \setmainfont{Times New Roman}%
+  \setmathrm{Times New Roman}%
+\else
+  \setmainfont[
+    BoldFont=texgyretermes-bold.otf,
+    ItalicFont=texgyretermes-italic.otf,
+    BoldItalicFont=texgyretermes-bolditalic.otf,
+  ]{texgyretermes-regular.otf}%
+  \setmathrm{texgyretermes-regular.otf}%
+\fi
+% \setmathrm 另建一份不带 mapping=tex-text 的同款字体族，专供公式里的数字与 \mathrm 使用：
+% 正文族带着 mapping 直接当数学字体用，XeTeX 会报
+% "Internal error: bad native font flag in `map_char_to_glyph'"。
+% 无衬线：TeX Gyre Heros（Helvetica 度量兼容）。gbt7714 的文献类型标识 [C]/[J]/[M]
+% 用 \textsf，不设置会退成 Latin Modern Sans 并报警。
+\IfFontExistsTF{texgyreheros-regular.otf}%
+  {\setsansfont[
+     BoldFont=texgyreheros-bold.otf,
+     ItalicFont=texgyreheros-italic.otf,
+     BoldItalicFont=texgyreheros-bolditalic.otf,
+   ]{texgyreheros-regular.otf}}%
+  {}
+% 等宽：TeX Gyre Cursor（Courier 度量兼容），与 Times 同期设计的搭配字体。
+\IfFontExistsTF{texgyrecursor-regular.otf}%
+  {\setmonofont[
+     BoldFont=texgyrecursor-bold.otf,
+     ItalicFont=texgyrecursor-italic.otf,
+     BoldItalicFont=texgyrecursor-bolditalic.otf,
+   ]{texgyrecursor-regular.otf}}%
+  {}
+% 允许行内出现长英文词、化合物名、URL 时轻微拉宽，避免 Overfull \hbox。
+\setlength{\emergencystretch}{3em}
+
+% ---------- 中文：宋 / 黑 / 楷 / 仿 四个族 ----------
+% 每个族两个量：字体（文件名或族名）与配套粗体（空 = 没有独立粗体，用伪粗 AutoFakeBold）。
+% 默认值是 TeX Live 自带的 Fandol，任何平台都有；探测到系统字体就整体替换。
+\def\ecnu@songfile{FandolSong-Regular.otf}\def\ecnu@songbold{FandolSong-Bold.otf}
+\def\ecnu@heifile{FandolHei-Regular.otf}\def\ecnu@heibold{FandolHei-Bold.otf}
+\def\ecnu@kaifile{FandolKai-Regular.otf}\def\ecnu@kaibold{}
+\def\ecnu@fsfile{FandolFang-Regular.otf}\def\ecnu@fsbold{}
+% Windows：按"字体族名"引用。fontspec（TeX Live 2025 实测）把
+% "[C:/Windows/Fonts/simsun.ttc]" 当成族名再拼扩展名得到 "[[C:/Windows/Fonts/simsun].ttc]"，
+% 带路径的方括号写法加载失败，所以这里只探测文件存在、加载时用族名。
+\IfFileExists{C:/Windows/Fonts/simsun.ttc}{\def\ecnu@songfile{SimSun}\def\ecnu@songbold{}}{}
+\IfFileExists{C:/Windows/Fonts/simhei.ttf}{\def\ecnu@heifile{SimHei}\def\ecnu@heibold{}}{}
+\IfFileExists{C:/Windows/Fonts/simkai.ttf}{\def\ecnu@kaifile{KaiTi}\def\ecnu@kaibold{}}{}
+\IfFileExists{C:/Windows/Fonts/simfang.ttf}{\def\ecnu@fsfile{FangSong}\def\ecnu@fsbold{}}{}
+% macOS
+\IfFileExists{/System/Library/Fonts/Supplemental/Songti.ttc}{\def\ecnu@songfile{Songti SC}\def\ecnu@songbold{Songti SC Bold}}{}
+\IfFileExists{/System/Library/Fonts/STHeiti Medium.ttc}{\def\ecnu@heifile{Heiti SC}\def\ecnu@heibold{}}{}
+\IfFileExists{/System/Library/Fonts/STKaiti.ttf}{\def\ecnu@kaifile{Kaiti SC}\def\ecnu@kaibold{}}{}
+\IfFileExists{/Library/Fonts/STFangsong.ttf}{\def\ecnu@fsfile{STFangsong}\def\ecnu@fsbold{}}{}
+\IfFileExists{/System/Library/Fonts/Supplemental/STFangsong.ttf}{\def\ecnu@fsfile{STFangsong}\def\ecnu@fsbold{}}{}
+% Linux（含 Overleaf）：思源系 / Noto 的简体中文单面 OTF。
+% 只有 Noto CJK 的 .ttc 时不启用：不指定 FontIndex 会用到日文字形，保守退回 Fandol。
+\IfFileExists{/usr/share/fonts/opentype/noto/NotoSerifCJKsc-Regular.otf}{\def\ecnu@songfile{[/usr/share/fonts/opentype/noto/NotoSerifCJKsc-Regular.otf]}\def\ecnu@songbold{[/usr/share/fonts/opentype/noto/NotoSerifCJKsc-Bold.otf]}}{}
+\IfFileExists{/usr/share/fonts/opentype/source-han-serif/SourceHanSerifSC-Regular.otf}{\def\ecnu@songfile{[/usr/share/fonts/opentype/source-han-serif/SourceHanSerifSC-Regular.otf]}\def\ecnu@songbold{[/usr/share/fonts/opentype/source-han-serif/SourceHanSerifSC-Bold.otf]}}{}
+\IfFileExists{/usr/share/fonts/opentype/noto/NotoSansCJKsc-Regular.otf}{\def\ecnu@heifile{[/usr/share/fonts/opentype/noto/NotoSansCJKsc-Regular.otf]}\def\ecnu@heibold{[/usr/share/fonts/opentype/noto/NotoSansCJKsc-Bold.otf]}}{}
+\IfFileExists{/usr/share/fonts/opentype/source-han-sans/SourceHanSansSC-Regular.otf}{\def\ecnu@heifile{[/usr/share/fonts/opentype/source-han-sans/SourceHanSansSC-Regular.otf]}\def\ecnu@heibold{[/usr/share/fonts/opentype/source-han-sans/SourceHanSansSC-Bold.otf]}}{}
+
+% 给一个 ctex 命名族设置字体：#1 族名 #2 字体 #3 粗体（空 = 伪粗）。
+% 判空要先把宏展开（\edef）再比较：\detokenize 不展开参数，对宏名永远判非空。
+\def\ecnu@empty{}
+\newcommand{\ecnu@setfamily}[3]{%
+  \edef\ecnu@tmp{#3}%
+  \ifx\ecnu@tmp\ecnu@empty
+    \setCJKfamilyfont{#1}[AutoFakeBold=true,AutoFakeSlant=0.2]{#2}%
+  \else
+    \setCJKfamilyfont{#1}[BoldFont={#3},AutoFakeSlant=0.2]{#2}%
+  \fi}
+\ecnu@setfamily{zhsong}{\ecnu@songfile}{\ecnu@songbold}
+\ecnu@setfamily{zhhei}{\ecnu@heifile}{\ecnu@heibold}
+\ecnu@setfamily{zhkai}{\ecnu@kaifile}{\ecnu@kaibold}
+\ecnu@setfamily{zhfs}{\ecnu@fsfile}{\ecnu@fsbold}
+% 正文族 = 宋体，无衬线族 = 黑体（\sffamily 也一并指向黑体，保持一致）
+\edef\ecnu@tmp{\ecnu@songbold}%
+\ifx\ecnu@tmp\ecnu@empty
+  \setCJKmainfont[AutoFakeBold=true,AutoFakeSlant=0.2]{\ecnu@songfile}%
+\else
+  \setCJKmainfont[BoldFont={\ecnu@songbold},AutoFakeSlant=0.2]{\ecnu@songfile}%
+\fi
+\edef\ecnu@tmp{\ecnu@heibold}%
+\ifx\ecnu@tmp\ecnu@empty
+  \setCJKsansfont[AutoFakeBold=true,AutoFakeSlant=0.2]{\ecnu@heifile}%
+\else
+  \setCJKsansfont[BoldFont={\ecnu@heibold},AutoFakeSlant=0.2]{\ecnu@heifile}%
+\fi
+% 等宽环境（\ttfamily：代码、\texttt）里的中文：ctex 的 fandol 字体集把它单独指向了
+% FandolFang，上面重定义 zhfs 族管不到它，所以这里也接过来，否则代码里的中文注释
+% 在 Windows 上仍是 Fandol（生僻字缺字形）。
+\edef\ecnu@tmp{\ecnu@fsbold}%
+\ifx\ecnu@tmp\ecnu@empty
+  \setCJKmonofont[AutoFakeBold=true,AutoFakeSlant=0.2]{\ecnu@fsfile}%
+\else
+  \setCJKmonofont[BoldFont={\ecnu@fsbold},AutoFakeSlant=0.2]{\ecnu@fsfile}%
+\fi
+% 中文斜体在没有独立斜体的平台上由 AutoFakeSlant 兜底（宋体、黑体都没有意大利体）
+
+% ---------- 数学字体：Times 度量的 newtxmath ----------
+% 必须排在上面所有 \setmainfont / \setmathrm / \setmonofont 之后。
+% newtxmath 默认把 operators（数字、\mathrm）声明成 OT1 编码 + \rmdefault：
+% 那是给 Type1 字体用的；这里 \rmdefault 是 fontspec 的原生字体族，OT1 下没有定义，
+% 结果要么悄悄换成 Latin Modern，要么直接报 XeTeX 内部错误。
+% 所以用 noOT1 让它留在 TU 编码，再把 operators 指到 fontspec 为数学准备的那份
+% 不带 mapping 的字体族（\setmathrm 建立的 \g__fontspec_mathrm_tl）。
+% fontspec 检测到 newtxmath 已加载就不会再用 Computer Modern 接管数学字体。
+\RequirePackage[noOT1]{newtxmath}
+\ExplSyntaxOn
+\DeclareSymbolFont{operators}{TU}{\g__fontspec_mathrm_tl}{m}{n}
+\SetSymbolFont{operators}{bold}{TU}{\g__fontspec_mathrm_tl}{b}{n}
+\DeclareSymbolFontAlphabet\mathrm{operators}
+\DeclareMathAlphabet{\mathbf}{TU}{\g__fontspec_mathrm_tl}{b}{n}
+\DeclareMathAlphabet{\mathit}{TU}{\g__fontspec_mathrm_tl}{m}{it}
+\DeclareMathAlphabet{\mathtt}{TU}{\g__fontspec_mathtt_tl}{m}{n}
+\ExplSyntaxOff
+% 数学重音符号（\bar \hat \tilde …）默认取自 operators。原生 OpenType/TrueType 字体做不了
+% \mathaccent，XeTeX 会直接报 "Internal error: bad native font flag in
+% `map_char_to_glyph'"（只要正文里出现一个 \bar 就整篇编不出来）。
+% fontspec 的做法是改指到 Computer Modern（OT1/cmr）；这里改指到 TeX Live 自带的
+% TeX Gyre Termes Type1 版本（T1 编码，任何 TeX Live 都有），与 Times 正文同源。位置为 T1 编码。
+\DeclareSymbolFont{ecnuaccents}{T1}{qtm}{m}{n}
+\SetSymbolFont{ecnuaccents}{bold}{T1}{qtm}{b}{n}
+\DeclareMathAccent{\grave}{\mathalpha}{ecnuaccents}{0}
+\DeclareMathAccent{\acute}{\mathalpha}{ecnuaccents}{1}
+\DeclareMathAccent{\hat}{\mathalpha}{ecnuaccents}{2}
+\DeclareMathAccent{\tilde}{\mathalpha}{ecnuaccents}{3}
+\DeclareMathAccent{\mathring}{\mathalpha}{ecnuaccents}{6}
+\DeclareMathAccent{\check}{\mathalpha}{ecnuaccents}{7}
+\DeclareMathAccent{\breve}{\mathalpha}{ecnuaccents}{8}
+\DeclareMathAccent{\bar}{\mathalpha}{ecnuaccents}{9}
+
+\newcommand{\ECNUversion}{1.0}%
+\typeout{ecnuthesis v\ECNUversion: 中文正文 = \ecnu@songfile ; 中文标题 = \ecnu@heifile ; 楷体 = \ecnu@kaifile}
+
+%==========================================================
+% 一、版面：A4，Word 默认页面设置（上下 2.54cm，左右 3.17cm）
+%==========================================================
+\geometry{
+  paper      = a4paper,
+  top        = 2.54cm,
+  bottom     = 2.54cm,
+  left       = 3.17cm,
+  right      = 3.17cm,
+  headheight = 15pt,
+  headsep    = 0.55cm,
+  footskip   = 1.15cm,
+}
+
+%==========================================================
+% 二、可配置信息
+%   键（见 meta.tex）：
+%     degree 硕士/博士/学士   degtype academic/professional
+%     entrance fulltime/parttime/employed   equivalent true/false   blind true/false
+%     title titleen author authoren studentid department departmenten major majoren
+%     direction directionen category categoryen field fielden advisor advisoren
+%     clc secret year month monthname
+%     toc-style official/simple   abstract-title 内容摘要
+%==========================================================
+\newif\ifecnu@blind      \ecnu@blindfalse
+\newif\ifecnu@prof       \ecnu@proffalse
+\newif\ifecnu@equivalent  \ecnu@equivalentfalse
+\newif\ifecnu@toc@official \ecnu@toc@officialtrue
+\newif\ifecnu@appendix   \ecnu@appendixfalse
+\def\ecnu@entrance{fulltime}   % fulltime 全日制 / parttime 非全日制 / employed 在职攻读
+
+\def\ecnu@degree{硕士}          % 硕士 / 博士 / 学士
+\def\ecnu@title{}
+\def\ecnu@titleen{}
+\def\ecnu@author{}
+\def\ecnu@studentid{}
+\def\ecnu@department{}
+\def\ecnu@major{}
+\def\ecnu@direction{}
+\def\ecnu@category{}
+\def\ecnu@field{}
+\def\ecnu@advisor{}
+\def\ecnu@clc{}
+\def\ecnu@secret{}
+\def\ecnu@year{2026}
+\def\ecnu@month{5}
+\def\ecnu@abstracttitle{内容摘要}
+
+\define@key{ecnu}{degree}{\def\ecnu@degree{#1}}
+% 注意：比较用的字符串宏不能叫 \ecnu@proftrue，否则与 \newif 生成的开关宏冲突
+\def\ecnu@proftypestr{professional}
+\define@key{ecnu}{degtype}{%
+  \def\ecnu@tmp{#1}%
+  \ifx\ecnu@tmp\ecnu@proftypestr\ecnu@proftrue\else\ecnu@proffalse\fi}
+\define@key{ecnu}{title}{\def\ecnu@title{#1}}
+\define@key{ecnu}{titleen}{\def\ecnu@titleen{#1}}
+\define@key{ecnu}{author}{\def\ecnu@author{#1}}
+\define@key{ecnu}{studentid}{\def\ecnu@studentid{#1}}
+\define@key{ecnu}{department}{\def\ecnu@department{#1}}
+\define@key{ecnu}{major}{\def\ecnu@major{#1}}
+\define@key{ecnu}{direction}{\def\ecnu@direction{#1}}
+\define@key{ecnu}{category}{\def\ecnu@category{#1}}
+\define@key{ecnu}{field}{\def\ecnu@field{#1}}
+\define@key{ecnu}{advisor}{\def\ecnu@advisor{#1}}
+\define@key{ecnu}{clc}{\def\ecnu@clc{#1}}
+\define@key{ecnu}{secret}{\def\ecnu@secret{#1}}
+\define@key{ecnu}{year}{\def\ecnu@year{#1}}
+\define@key{ecnu}{month}{\def\ecnu@month{#1}}
+\define@key{ecnu}{blind}{\csname ecnu@blind#1\endcsname}
+% 同等学力申请：封面左上角写"XXXX 年度同等学力申请硕士学位论文"
+\def\ecnu@truetypestr{true}
+\define@key{ecnu}{entrance}{\def\ecnu@entrance{#1}}
+\define@key{ecnu}{equivalent}{%
+  \def\ecnu@tmp{#1}%
+  \ifx\ecnu@tmp\ecnu@truetypestr\ecnu@equivalenttrue\else\ecnu@equivalentfalse\fi}
+% 摘要标题：2020 手册样张是"摘要"，早期规定样张是"内容摘要"，2021 手册样张是"中文摘要"
+\define@key{ecnu}{abstract-title}{\def\ecnu@abstracttitle{#1}}
+% 目录条目形式（见"四、目录"）：
+%   official = 官方样张 "1（第一章）引言 / 1.1（第一节）题名 / 2.1.1（一、）题名"
+%   simple   = "第一章 引言 / 1.1 题名 / 1.1.1 题名"
+\define@key{ecnu}{toc-style}{%
+  \def\ecnu@tmp{#1}%
+  \def\ecnu@simplestr{simple}%
+  \ifx\ecnu@tmp\ecnu@simplestr\ecnu@toc@officialfalse\else\ecnu@toc@officialtrue\fi
+  \ecnu@set@tocline}
+\newcommand{\ECNUsetup}[1]{%
+  \setkeys{ecnu}{#1}%
+  \ecnu@title@update% 标题字号按字数分档，只算一次
+}
+
+% 英文封面用信息
+\def\ecnu@departmenten{}\def\ecnu@majoren{}\def\ecnu@directionen{}
+\def\ecnu@categoryen{}\def\ecnu@fielden{}\def\ecnu@advisoren{}\def\ecnu@authoren{}
+\def\ecnu@monthen{}
+\define@key{ecnuen}{department}{\def\ecnu@departmenten{#1}}
+\define@key{ecnuen}{major}{\def\ecnu@majoren{#1}}
+\define@key{ecnuen}{direction}{\def\ecnu@directionen{#1}}
+\define@key{ecnuen}{category}{\def\ecnu@categoryen{#1}}
+\define@key{ecnuen}{field}{\def\ecnu@fielden{#1}}
+\define@key{ecnuen}{advisor}{\def\ecnu@advisoren{#1}}
+\define@key{ecnuen}{author}{\def\ecnu@authoren{#1}}
+\define@key{ecnuen}{monthname}{\def\ecnu@monthen{#1}}
+\newcommand{\ECNUsetupEN}[1]{\setkeys{ecnuen}{#1}}
+
+% 派生量
+% 官方《2021 年研究生手册》封面左上角的四种情形（学士为本科生毕业论文封面写法）：
+%   全日制学术型学位研究生："XXXX 届研究生硕（博）士学位论文"
+%   在职人员以同等学力申请硕士学位："XXXX 年度同等学力申请硕士学位论文"
+%   硕士专业学位研究生："XXXX 届硕士专业学位研究生学位论文"
+%   非全日制硕士专业学位研究生："XXXX 届硕士专业学位研究生学位论文（非全日制研究生）"
+%   （"在职攻读"为旧规定保留的写法）
+\newcommand{\ecnu@doctypeline}{%
+  \ifx\ecnu@degree\ecnu@bachelorstr
+    \ecnu@year 届本科生学士学位论文%
+  \else
+  \ifecnu@equivalent
+    \ecnu@year 年度同等学力申请\ecnu@degree 学位论文%
+  \else
+    \ifecnu@prof
+      \ifx\ecnu@entrance\ecnu@employedstr
+        \ecnu@year 年度在职攻读\ecnu@degree 专业学位学位论文（在职攻读专业学位人员）%
+      \else
+        \ifx\ecnu@entrance\ecnu@parttimestr
+          \ecnu@year 届\ecnu@degree 专业学位研究生学位论文（非全日制研究生）%
+        \else
+          \ecnu@year 届\ecnu@degree 专业学位研究生学位论文%
+        \fi
+      \fi
+    \else
+      \ecnu@year 届研究生\ecnu@degree 学位论文%
+    \fi
+  \fi
+  \fi}
+\newcommand{\ecnu@headertext}{华东师范大学\ecnu@degtitle}
+% 封面大标题 / 页眉 / 答辩委员会标题共用："硕士学位论文"或"硕士专业学位论文"
+\newcommand{\ecnu@degtitle}{%
+  \ifecnu@prof \ecnu@degree 专业学位论文\else \ecnu@degree 学位论文\fi}
+
+%==========================================================
+% 三、字号与标题（正文小四宋体；一/二/三级标题 3号/4号/小4 粗黑体）
+%==========================================================
+\ctexset{
+  chapter = {
+    name        = {第,章},
+    number      = \chinese{chapter},
+    format      = {\centering\heiti\bfseries\zihao{3}},
+    beforeskip  = 24pt,
+    afterskip   = 22pt,
+    fixskip     = true,
+  },
+  section = {
+    format      = {\heiti\bfseries\zihao{4}},
+    beforeskip  = 14pt,
+    afterskip   = 8pt,
+    fixskip     = true,
+  },
+  subsection = {
+    format      = {\heiti\bfseries\zihao{-4}},
+    beforeskip  = 10pt,
+    afterskip   = 6pt,
+    fixskip     = true,
+  },
+  % 四级标题：官方只规定到三级。需要时 \setcounter{secnumdepth}{4}，
+  % 字号用小四宋体加粗，与三级标题（黑体）区分。
+  subsubsection = {
+    format      = {\songti\bfseries\zihao{-4}},
+    beforeskip  = 8pt,
+    afterskip   = 4pt,
+    fixskip     = true,
+  },
+}
+
+% 行距：规范"行距 25 磅" = 基线间距 25bp。
+% LaTeX 的基线间距直接由字号定义给出，与字体度量无关，换机器、换字体都不会漂移。
+% ctex 的 \zihao{-4}（小四）把正文基线定为 1.2×字号=14.4bp，
+% 于是把 \baselinestretch 设为 25/14.4 即可得到规范要求的 25bp。
+% 下面的 AtBeginDocument 会实测一次并在不符时告警，防止 ctex 改了字号约定而模板悄悄跑偏。
+\linespread{1.736111}
+\setlength{\parskip}{0pt}
+\AtBeginDocument{%
+  \normalfont
+  \typeout{ecnuthesis: 西文正文 = \fontname\font}%
+  \setlength{\parindent}{2\ccwd}% 正文首行缩进 2 字符
+  \dimen@=25bp
+  \advance\dimen@ by -0.05bp
+  \ifdim\baselineskip<\dimen@
+    \PackageWarning{ecnuthesis}{%
+      正文行距实测为 \the\baselineskip，规范要求 25 磅。%
+      ctex 的字号基线约定可能变了，请调整 \linespread 的系数。}%
+  \fi
+}
+
+% 三线表规则线：顶线/底线 1pt、中线 0.5pt（Typst 侧 three-line 同）
+\setlength{\heavyrulewidth}{1pt}
+\setlength{\lightrulewidth}{0.5pt}
+\setlength{\cmidrulewidth}{0.5pt}
+% 图表题注：五号宋体；图、表、公式按章编号（1-1、1-1、(1-1)）
+\DeclareMathSizes{10.53937pt}{10.53937pt}{7.5pt}{5pt}% \zihao{5} 触发的字号补声明
+\DeclareMathSizes{10.5pt}{10.5pt}{7pt}{5pt}% \zihao{5} 触发的字号补声明
+\DeclareCaptionFont{whao}{\zihao{5}}
+\captionsetup{font={whao},labelsep=quad,skip=6pt}
+\captionsetup[table]{position=top}
+\captionsetup[figure]{position=bottom}
+\counterwithin*{figure}{chapter}
+\counterwithin*{table}{chapter}
+\numberwithin{equation}{chapter}
+\renewcommand{\thefigure}{\thechapter-\arabic{figure}}
+\renewcommand{\thetable}{\thechapter-\arabic{table}}
+\renewcommand{\theequation}{\thechapter-\arabic{equation}}
+
+% 脚注字号：官方样张脚注为小五，显式固定，避免随正文字号漂移
+\renewcommand{\footnotesize}{\@setfontsize\footnotesize{9}{11}}
+
+%==========================================================
+% 四、目录（官方样张批注：目录标题黑体三号加粗；章=黑体四号，节=黑体小四，
+%       三级/页码=宋体小四，点线连接；所有条目统一 17.8pt 行距）
+%==========================================================
+% 前置页纵向间距（pt）
+%   目标位置取自官方样张（2020 年研究生手册样张第 9–13 页扫描件）逐元素量取的基线坐标，
+%   声明页：五号字、行距 18pt；目录/清单条目：17.8pt；答辩委员会表：宽 13.4cm、行高 22.75pt。
+\def\ecnu@fm@dtop{-1.9pt}      % 页顶 → 原创性声明 标题
+\def\ecnu@fm@dpone{3.6pt}    % → 第一段
+\def\ecnu@fm@dsigone{6.3pt}  % → 作者签名
+\def\ecnu@fm@ddateone{5.6pt} % → 日期
+\def\ecnu@fm@dtwo{55.3pt}      % → 著作权使用声明 标题
+\def\ecnu@fm@dptwo{3.6pt}    % → 第二段
+\def\ecnu@fm@dbelong{6.4pt}  % → 本学位论文属于
+\def\ecnu@fm@done{5.6pt}     % → （　　）1.
+\def\ecnu@fm@dtwoi{5.9pt}    % → （　　）2.
+\def\ecnu@fm@dsigtwo{6.3pt}  % → 导师签名 本人签名
+\def\ecnu@fm@ddatetwo{5.3pt} % → 年 月 日
+\def\ecnu@fm@dnote{29.5pt}   % → 涉密说明
+\def\ecnu@fm@btop{23pt}      % 本科生声明两页（无官方样张，两套模板统一）
+\def\ecnu@fm@bp{6pt}
+\def\ecnu@fm@bsign{36pt}
+\def\ecnu@fm@bdate{5pt}
+\def\ecnu@fm@ctop{13.1pt}      % 答辩委员会：页顶 → 标题
+\def\ecnu@fm@ctable{19.3pt}     % → 表格
+\def\ecnu@fm@atop{-19.0pt}      % 摘要：页顶 → 标题
+\def\ecnu@fm@ap{24.1pt}        % → 摘要正文
+\def\ecnu@fm@akw{45.2pt}       % → 关键词
+\def\ecnu@fm@etop{-19.0pt}      % 英文摘要
+\def\ecnu@fm@ep{-4.5pt}
+\def\ecnu@fm@ekw{25.1pt}
+\def\ecnu@fm@ttop{-19.0pt}      % 目录 / 清单：页顶 → 标题
+\def\ecnu@fm@tocbase{16.9pt} % 目录/清单条目的基线间距参数（实测行距 17.8pt）
+\def\ecnu@fm@tfirst{4.3pt}     % → 第一个条目
+
+% 带首行缩进的一段（居中标题、上一段之后默认不缩进，官方样张每段都缩进 2 字符）：
+% \indent 强制起段并缩进。
+\newcommand{\ecnu@para}[2]{\par\vspace{#1}\indent #2\par}
+
+% 编号与标题之间的空隙：官方样张没有（"1（第一章）引言"），simple 风格保留一个 quad。
+% 各级行首都不缩进（官方样张第 47 页逐行量取：三级的行首与章行首对齐），点线用 Times 小四
+% 的句点、点距 5.75pt（官方样张扫描件实测 6.0pt，Typst 侧同），页码用 Times 小四。
+% 注意 \titlerule* 的参数是相邻句点的间距（节距），不是句点之外再空多少。
+% Typst 侧 ecnu-thesis.typ 的 heading-entry 一致。
+\newcommand{\ecnu@tocgap}{}
+% 条目行距 17.8pt：字号/基线直接写死，并在 \@starttoc 外把 \linespread 归 1，
+% 不受正文 25 磅行距的影响（官方样张的目录是紧凑排法）。
+\titlecontents{chapter}[0pt]
+  {\addvspace{0pt}}
+  {\heiti\bfseries\fontsize{14}{\ecnu@fm@tocbase}\selectfont\thecontentslabel\ecnu@tocgap}
+  {\heiti\bfseries\fontsize{14}{\ecnu@fm@tocbase}\selectfont}
+  {\titlerule*[0.48em]{.}\songti\fontsize{12}{\ecnu@fm@tocbase}\selectfont\contentspage}
+\titlecontents{section}[0pt]
+  {\addvspace{0pt}}
+  {\heiti\fontsize{12}{\ecnu@fm@tocbase}\selectfont\thecontentslabel\ecnu@tocgap}
+  {\heiti\fontsize{12}{\ecnu@fm@tocbase}\selectfont}
+  {\titlerule*[0.48em]{.}\songti\fontsize{12}{\ecnu@fm@tocbase}\selectfont\contentspage}
+\titlecontents{subsection}[0pt]
+  {\addvspace{0pt}}
+  {\songti\fontsize{12}{\ecnu@fm@tocbase}\selectfont\thecontentslabel\ecnu@tocgap}
+  {\songti\fontsize{12}{\ecnu@fm@tocbase}\selectfont}
+  {\titlerule*[0.48em]{.}\songti\fontsize{12}{\ecnu@fm@tocbase}\selectfont\contentspage}
+% 插图/附表清单条目（规范：理工科学术型和专业学位型必须）
+\titlecontents{figure}[0pt]
+  {\addvspace{0pt}}
+  {\songti\fontsize{12}{\ecnu@fm@tocbase}\selectfont 图\thecontentslabel\quad}
+  {\songti\fontsize{12}{\ecnu@fm@tocbase}\selectfont}
+  {\titlerule*[0.48em]{.}\songti\fontsize{12}{\ecnu@fm@tocbase}\selectfont\contentspage}
+\titlecontents{table}[0pt]
+  {\addvspace{0pt}}
+  {\songti\fontsize{12}{\ecnu@fm@tocbase}\selectfont 表\thecontentslabel\quad}
+  {\songti\fontsize{12}{\ecnu@fm@tocbase}\selectfont}
+  {\titlerule*[0.48em]{.}\songti\fontsize{12}{\ecnu@fm@tocbase}\selectfont\contentspage}
+
+% 写进 .toc 的编号文字由 ctex 的 tocline 钩子决定（#1 级别名，#2 标题）。
+%   official：与三份官方样张一致，章行写"1（第一章）引言"，节行"1.1（第一节）题名"，
+%             三级"2.1.1（一、）题名"。附录章只写"附录 A"。
+%   simple  ："第一章 引言 / 1.1 题名 / 1.1.1 题名"。
+\newcommand{\ecnu@set@tocline}{%
+  \ifecnu@toc@official
+    \renewcommand{\ecnu@tocgap}{}%
+    \ctexset{
+      chapter/tocline = {\CTEXifname{\protect\numberline{\ifecnu@appendix 附录~\Alph{chapter}\quad\else\arabic{chapter}（\CTEXthechapter）\fi}}{}##2},
+      section/tocline = {\CTEXifname{\protect\numberline{\CTEXthesection（第\chinese{section}节）}}{}##2},
+      subsection/tocline = {\CTEXifname{\protect\numberline{\CTEXthesubsection（\chinese{subsection}、）}}{}##2},
+    }%
+  \else
+    \renewcommand{\ecnu@tocgap}{\quad}%
+    \ctexset{
+      chapter/tocline = {\CTEXifname{\protect\numberline{\CTEXthechapter\hspace{.3em}}}{}##2},
+      section/tocline = {\CTEXifname{\protect\numberline{\CTEXthesection}}{}##2},
+      subsection/tocline = {\CTEXifname{\protect\numberline{\CTEXthesubsection}}{}##2},
+    }%
+  \fi}
+\ecnu@set@tocline
+
+\renewcommand{\tableofcontents}{%
+  \clearpage
+  \phantomsection
+  \ecnu@cvline*[\ecnu@fm@ttop]{{\heiti\bfseries\zihao{3}目\hspace{0.6em}录}}%
+  \ecnu@toc{toc}%
+}
+% 排一个 .toc/.lof/.lot 文件：标题之后留 \ecnu@fm@tfirst，行距按条目自己写的 17.8pt
+\newcommand{\ecnu@toc}[1]{%
+  \par\vspace{\ecnu@fm@tfirst}%
+  \begingroup\linespread{1.0}\selectfont \@starttoc{#1}\endgroup}
+
+% 插图清单 / 附表清单（"插图和附表清单"，规范要求理工科必须）
+%
+% 【重要机制，改动前务必读完】
+%   LaTeX 的 \jobname.lof / \jobname.lot 由 \@starttoc 建立写入流
+%   （tf@lof / tf@lot），条目在 run 末尾由 \@writefile 落盘。
+%   两个硬性后果：
+%     1) "本轮有没有图"只能依据上一轮编译留下的 .lof/.lot 判断，
+%        所以天然是两遍编译的机制（和 \tableofcontents 一样）。
+%     2) 必须始终调用 \@starttoc —— 否则 tf@lof 写入流不存在，
+%        \@writefile 会静默丢弃条目，.lof 永远不会被创建。
+%
+%   正确做法：始终调用 \@starttoc{lof} / \@starttoc{lot}（保证条目被记录）；
+%   标题页是否输出，取决于"上一轮留下的清单文件里有没有条目"。
+\newcounter{ECNU@lofentries}
+\newcounter{ECNU@lotentries}
+
+% 探测上一轮清单文件里的条目数（只计数，不排版）
+% #1 = 计数器名，#2 = 文件名（\jobname.lof / \jobname.lot）
+\newcommand{\ECNU@probeentries}[2]{%
+  \begingroup
+    \let\ECNU@savedcontentsline\contentsline
+    \def\contentsline##1##2##3##4{\stepcounter{#1}}%
+    \IfFileExists{#2}{\input{#2}}{}%
+    \let\contentsline\ECNU@savedcontentsline
+  \endgroup
+}
+\setcounter{ECNU@lofentries}{0}
+\setcounter{ECNU@lotentries}{0}
+
+% 插图清单（内部命令，保留供自定义模板调用）
+\newcommand{\ECNUlistoffigures}{%
+  \clearpage
+  \phantomsection
+  \ecnu@cvline*[\ecnu@fm@ttop]{{\heiti\bfseries\zihao{3}插\hspace{0.6em}图\hspace{0.6em}清\hspace{0.6em}单}}%
+  \ecnu@toc{lof}%
+}
+% 附表清单（内部命令，保留供自定义模板调用）
+\newcommand{\ECNUlistoftables}{%
+  \clearpage
+  \phantomsection
+  \ecnu@cvline*[\ecnu@fm@ttop]{{\heiti\bfseries\zihao{3}附\hspace{0.6em}表\hspace{0.6em}清\hspace{0.6em}单}}%
+  \ecnu@toc{lot}%
+}
+% 插图/附表清单为空时整页跳过（全文无图无表时不留两页空白）。
+\newcommand{\ECNUlistoffiguresandtables}{%
+  \setcounter{ECNU@lofentries}{0}%
+  \setcounter{ECNU@lotentries}{0}%
+  \ECNU@probeentries{ECNU@lofentries}{\jobname.lof}%
+  \ECNU@probeentries{ECNU@lotentries}{\jobname.lot}%
+  \ifnum\value{ECNU@lofentries}>0
+    \ECNUlistoffigures
+  \else
+    \@starttoc{lof}%
+  \fi
+  \ifnum\value{ECNU@lotentries}>0
+    \ECNUlistoftables
+  \else
+    \@starttoc{lot}%
+  \fi
+}
+
+%==========================================================
+% 五、页眉页脚
+%   官方：页码在页脚，双面打印时按左右侧排列；页眉"华东师范大学硕（博）士学位论文"
+%==========================================================
+\newif\ifecnu@footcenter
+\ecnu@footcenterfalse
+\newcommand{\ECNUfootcenter}{\ecnu@footcentertrue}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[C]{\songti\zihao{-5}\ecnu@headertext}
+\fancyfoot[C]{\ifecnu@footcenter\songti\zihao{5}\thepage\fi}
+\fancyfoot[RO]{\ifecnu@footcenter\else\songti\zihao{5}\thepage\fi}
+\fancyfoot[LE]{\ifecnu@footcenter\else\songti\zihao{5}\thepage\fi}
+\renewcommand{\headrulewidth}{0.5pt}
+\renewcommand{\footrulewidth}{0pt}
+% 章首页也保留页眉（book 类默认切到 plain 样式）
+\fancypagestyle{plain}{%
+  \fancyhf{}%
+  \fancyhead[C]{\songti\zihao{-5}\ecnu@headertext}%
+  \fancyfoot[C]{\ifecnu@footcenter\songti\zihao{5}\thepage\fi}%
+  \fancyfoot[RO]{\ifecnu@footcenter\else\songti\zihao{5}\thepage\fi}%
+  \fancyfoot[LE]{\ifecnu@footcenter\else\songti\zihao{5}\thepage\fi}%
+  \renewcommand{\headrulewidth}{0.5pt}%
+  \renewcommand{\footrulewidth}{0pt}}%
+
+%==========================================================
+% 六、封面
+% 封面标识默认用普通字体排出校名，可在 meta.tex 中重定义。
+\newcommand{\ECNUcovermark}{%
+  \parbox[b][24mm][c]{\linewidth}{\centering
+    \songti\bfseries\fontsize{36}{42}\selectfont 华东师范大学\par}}
+% ---------- 超宽内容自动缩放 ----------
+% 化学/物理方向的长反应式（chemfig）、宽表、超长公式常常超过版心。
+% \ECNUfitbox 把内容等比缩到版心宽度；不超宽时原样输出，字号不变。
+% 缩放目标是 \linewidth，且先把 \parindent 清零 —— 否则缩放后宽度正好等于版心，
+% 再加 2em 首行缩进仍然会溢出。
+\newcommand{\ECNUfitbox}[1]{%
+  \begingroup
+    \parindent=0pt%
+    \sbox0{#1}%
+    \ifdim\wd0>\linewidth
+      \resizebox{\linewidth}{!}{\usebox0}%
+    \else
+      \usebox0%
+    \fi
+  \endgroup
+}
+
+\newcommand{\ecnu@fill}[2][3.6cm]{\underline{\makebox[#1][c]{#2}}}
+
+% 五个字段共用一条值栏起点。长院系名可以在栏内换行，盲审时保留空线。
+\newcommand{\ecnu@inforow}[2]{%
+  #1： & \underline{\parbox[b]{7.2cm}{\raggedright\strut #2\strut}}\\}
+\newcommand{\ecnu@infoblock}{%
+  \renewcommand{\arraystretch}{1.86}%
+  \begin{tabular}{@{}r@{\hspace{0.3em}}l@{}}
+    \ecnu@inforow{院\hspace{2em}系}{\ecnu@department}
+    \ifecnu@prof
+      \ecnu@inforow{专业学位类别}{\ecnu@category}
+      \ecnu@inforow{专业学位领域}{\ecnu@field}
+    \else
+      \ecnu@inforow{专\hspace{2em}业}{\ecnu@major}
+      \ecnu@inforow{研究方向}{\ecnu@direction}
+    \fi
+    \ecnu@inforow{指导教师}{\ifecnu@blind\else\ecnu@advisor\fi}
+    \ecnu@inforow{学位申请人}{\ifecnu@blind\else\ecnu@author\fi}
+  \end{tabular}}
+
+%==========================================================
+% 封面纵向间距（pt）
+%   中文封面按 生命科学学院硕士 Word 样张的整页校准，英文封面采用相应的题名、信息与日期区，
+%   Typst 侧 ecnu-thesis.typ 的 cv / ecv 表一一对应，两套模板的封面因此逐元素对齐。
+%   想调封面间距，改这里即可。
+%==========================================================
+\def\ecnu@cv@top{-5.8pt}      % 页顶 → 首行（首行基线落在约 77pt 处）
+\def\ecnu@cv@a{16.8pt}        % 首行 → 分类号行
+\def\ecnu@cv@b{14.7pt}        % 分类号行 → 密级行
+\def\ecnu@cv@c{70.4pt}        % 密级行 → 校徽行
+\def\ecnu@cv@d{31.2pt}        % 校徽 → East China Normal University
+\def\ecnu@cv@e{9.5pt}           % → 学位论文
+\def\ecnu@cv@f{15.5pt}         % → MASTER'S DISSERTATION
+\def\ecnu@cv@g{41.5pt}        % → 论文题目
+\def\ecnu@cv@h{31.0pt}          % → 信息栏
+\def\ecnu@cv@i{71.8pt}          % → 日期
+\def\ecnu@ce@top{-5.8pt}      % 页顶 → 首行
+\def\ecnu@ce@a{16.8pt}          % → University code
+\def\ecnu@ce@b{134.9pt}          % → East China Normal University
+\def\ecnu@ce@c{74.9pt}          % → Title:
+\def\ecnu@ce@d{9.1pt}           % → 英文题目
+\def\ecnu@ce@e{-2.2pt}           % → 题目下的横线
+\def\ecnu@ce@f{91.3pt}          % → 信息栏
+\def\ecnu@ce@g{87.8pt}          % → 日期
+
+% 封面上的一行：行前留 #1 的间距（默认 0pt）。带星号用 \vspace*（页首第一行）。
+% \ecnu@cvline 居中；\ecnu@cvrow 不居中（给带 \hfill 的左右对齐行用）。
+% 不用 center 环境：它自带 \topsep / \parsep，位置没法和官方样张逐项对齐。
+\newcommand{\ecnu@cvline}{\@ifstar{\ecnu@cvline@s}{\ecnu@cvline@n}}
+\newcommand{\ecnu@cvline@s}[2][0pt]{\par\vspace*{#1}\noindent{\centering #2\par}}
+\newcommand{\ecnu@cvline@n}[2][0pt]{\par\vspace{#1}\noindent{\centering #2\par}}
+\newcommand{\ecnu@cvrow}{\@ifstar{\ecnu@cvrow@s}{\ecnu@cvrow@n}}
+\newcommand{\ecnu@cvrow@s}[2][0pt]{\par\vspace*{#1}\noindent\bgroup #2\par\egroup}
+\newcommand{\ecnu@cvrow@n}[2][0pt]{\par\vspace{#1}\noindent\bgroup #2\par\egroup}
+
+\newcommand{\ecnu@degtitleen}{%
+  \ifecnu@prof MASTER'S DEGREE THESIS (PROFESSIONAL)\else
+    \ifx\ecnu@degree\ecnu@masterstr MASTER'S DISSERTATION\else
+      \ifx\ecnu@degree\ecnu@bachelorstr BACHELOR'S THESIS\else DOCTORAL DISSERTATION\fi
+    \fi
+  \fi}
+
+\newcommand{\makecover}{%
+  \clearpage
+  \newgeometry{left=2.5cm,right=2.5cm,top=2.0cm,bottom=2.0cm}%
+  \thispagestyle{empty}%
+  \begingroup
+  \linespread{1.0}\selectfont
+  \setlength{\parindent}{0pt}%
+  \ecnu@cvrow*[\ecnu@cv@top]{{\songti\zihao{4}\ecnu@doctypeline}}%
+  \ecnu@cvrow[\ecnu@cv@a]{{\songti\zihao{4}%
+      分类号：\ecnu@fill[3.6cm]{\ecnu@clc}\hfill
+      学校代码：\ecnu@fill[3cm]{10269}}}%
+  \ecnu@cvrow[\ecnu@cv@b]{{\songti\zihao{4}%
+      密\hspace{1em}级：\ecnu@fill[3.6cm]{\ecnu@secret}\hfill
+      学\hspace{2em}号：\ecnu@fill[3cm]{\ecnu@studentid}}}%
+  \ecnu@cvline[\ecnu@cv@c]{\ECNUcovermark}%
+  \ecnu@cvline[\ecnu@cv@d]{{\fontsize{18}{21}\selectfont\bfseries East China Normal University}}%
+  \ecnu@cvline[\ecnu@cv@e]{{\heiti\bfseries\zihao{2}\ecnu@degtitle}}%
+  \ecnu@cvline[\ecnu@cv@f]{{\fontsize{16}{19}\selectfont\bfseries\ecnu@degtitleen}}%
+  \ecnu@cvline[\ecnu@cv@g]{{\songti\bfseries\ecnu@title@size\ecnu@title@label}\ecnu@title@render}%
+  \ecnu@cvline[\ecnu@cv@h]{{\songti\bfseries\zihao{4}%
+      \ecnu@infoblock}}%
+  \ecnu@cvline[\ecnu@cv@i]{{\songti\zihao{4}\ecnu@year\ 年\ \ecnu@month\ 月}}%
+  \endgroup
+  \restoregeometry
+}
+%==========================================================
+% 封面论文题目：长标题自适应
+%   官方样张题目为"一号宋体加粗"，但学位论文标题超过 12 字非常普遍。
+%   按字数自动降档字号（一号 / 小一 / 小二 / 三号 / 四号），多行时逐行都有下划线，
+%   并允许在 meta.tex 的 title 里用 | 指定手动断行点。
+%   字数统计不含 |，阈值与 Typst 侧 ecnu-title-size 完全一致。
+%==========================================================
+% 字数统计：必须在 expl3 里做，且要用 \tl_set:Nx（展开）——
+%   \tl_set:Nn 不展开宏，拿到的是宏名本身而不是标题内容。同时不要把 \group_begin: 之类的
+%   expl3 内部标记泄漏到 \ifnum 里，那会报 "Missing number, treated as zero"。
+%   所以一次算完，把结果存成普通宏 / 整数寄存器，后面 \int_compare 只看普通量。
+\ExplSyntaxOn
+\int_new:N \l__ecnu_title_chars_int
+\tl_new:N \l__ecnu_title_tl
+\tl_new:N \ecnu@title@meta   % 不含 | 的纯文本标题（PDF 元数据用，可展开）
+\cs_new_protected:Npn \ecnu@title@update
+  {
+    % 必须用 Nx（先展开）：不展开的话拿到的是宏名本身而不是标题内容
+    \tl_set:Nx \l__ecnu_title_tl { \ecnu@title }
+    \tl_remove_all:Nn \l__ecnu_title_tl { | }
+    \tl_set_eq:NN \ecnu@title@meta \l__ecnu_title_tl
+    \int_set:Nn \l__ecnu_title_chars_int { \tl_count:N \l__ecnu_title_tl }
+    \int_compare:nNnTF { \l__ecnu_title_chars_int } > { 32 }
+      { \def\ecnu@title@size{\zihao{4}} }
+      {
+        \int_compare:nNnTF { \l__ecnu_title_chars_int } > { 24 }
+          { \def\ecnu@title@size{\zihao{3}} }
+          {
+            \int_compare:nNnTF { \l__ecnu_title_chars_int } > { 18 }
+              { \def\ecnu@title@size{\zihao{-2}} }
+              {
+                \int_compare:nNnTF { \l__ecnu_title_chars_int } > { 12 }
+                  { \def\ecnu@title@size{\zihao{-1}} }
+                  { \def\ecnu@title@size{\zihao{1}} }
+              }
+          }
+      }
+  }
+% | 手动断行点（封面用）；声明页与元数据用不含 | 的 \ecnu@title@meta
+\cs_new_protected:Npn \ecnu@title@prep
+  {
+    % 必须用 Nx（先展开），否则 \CJKunderline 拿到的是 \ecnu@title 这个宏本身，
+    % 看不到字之间的断行点，整行会被当成一个不可断的长盒子而溢出版心。
+    \tl_set:Nx \l__ecnu_title_tl { \ecnu@title }
+    \tl_replace_all:Nnn \l__ecnu_title_tl { | } { \linebreak }
+    \tl_use:N \l__ecnu_title_tl
+  }
+\cs_new_protected:Npn \ecnu@title@plain
+  {
+    \tl_set:Nx \l__ecnu_title_tl { \ecnu@title }
+    \tl_remove_all:Nn \l__ecnu_title_tl { | }
+    \tl_use:N \l__ecnu_title_tl
+  }
+\ExplSyntaxOff
+% 字号在 \ECNUsetup 里算一次（\ecnu@title@update），此处只给默认值
+\def\ecnu@title@size{\zihao{1}}
+\newcommand{\ecnu@title@label}{论文题目：}
+\newcommand{\ecnu@title@render}{%
+  \parbox[t]{11.4cm}{% 题名首行与左侧标签共用文字基线
+    \centering\songti\bfseries\ecnu@title@size
+    \CJKunderline{\ecnu@title@prep}%
+  }%
+}
+
+\def\ecnu@masterstr{硕士}
+\def\ecnu@bachelorstr{学士}
+\def\ecnu@parttimestr{parttime}
+\def\ecnu@employedstr{employed}
+
+% 英文封面信息栏（官方样张：Department/School、Major、Research direction、Supervisor、Candidate）
+\newcommand{\ecnu@enblock}{%
+  \begin{tabular}{r@{\hspace{0.4em}}l}
+    Department/School: & \underline{\parbox[b]{9.1cm}{\ecnu@departmenten}} \\
+    Major:              & \underline{\parbox[b]{9.1cm}{\ecnu@majoren}} \\
+    Research direction: & \underline{\parbox[b]{9.1cm}{\ecnu@directionen}} \\
+    Supervisor:         & \underline{\parbox[b]{9.1cm}{\ifecnu@blind\else\ecnu@advisoren\fi}} \\
+    Candidate:          & \underline{\parbox[b]{9.1cm}{\ifecnu@blind\else\ecnu@authoren\fi}} \\
+  \end{tabular}}
+\newcommand{\ecnu@enblockprof}{%
+  \begin{tabular}{r@{\hspace{0.4em}}l}
+    Department/School: & \underline{\parbox[b]{9.1cm}{\ecnu@departmenten}} \\
+    Category:           & \underline{\parbox[b]{9.1cm}{\ecnu@categoryen}} \\
+    Field:              & \underline{\parbox[b]{9.1cm}{\ecnu@fielden}} \\
+    Supervisor:         & \underline{\parbox[b]{9.1cm}{\ifecnu@blind\else\ecnu@advisoren\fi}} \\
+    Candidate:          & \underline{\parbox[b]{9.1cm}{\ifecnu@blind\else\ecnu@authoren\fi}} \\
+  \end{tabular}}
+
+\newcommand{\makecoveren}{%
+  \clearpage
+  \newgeometry{left=2.5cm,right=2.5cm,top=2.0cm,bottom=2.0cm}%
+  \thispagestyle{empty}%
+  \begingroup
+  \linespread{1.0}\selectfont
+  \setlength{\parindent}{0pt}%
+  \ecnu@cvrow*[\ecnu@ce@top]{{\fontsize{10.5}{13}\selectfont
+      \ifecnu@prof Thesis for Master's Degree (Professional) in \ecnu@year\else
+        Dissertation for \ifx\ecnu@degree\ecnu@masterstr master's\else
+          \ifx\ecnu@degree\ecnu@bachelorstr bachelor's\else doctoral\fi
+        \fi\ degree in \ecnu@year\fi
+      \hfill Student ID: \ecnu@studentid}}%
+  \ecnu@cvrow[\ecnu@ce@a]{{\fontsize{10.5}{13}\selectfont\hfill University code: 10269}}%
+  % 官方样张：East China Normal University 与 Title 均为 16pt Times New Roman Bold
+  \ecnu@cvline[\ecnu@ce@b]{{\fontsize{16}{19}\selectfont\bfseries East China Normal University}}%
+  \ecnu@cvline[\ecnu@ce@c]{{\fontsize{10.5}{13}\selectfont\bfseries Title:}}%
+  \ecnu@cvline[\ecnu@ce@d]{{\fontsize{16}{22}\selectfont\bfseries\ecnu@titleen\par}}%
+  \ecnu@cvline[\ecnu@ce@e]{\rule{\textwidth}{0.5pt}}%
+  % 信息栏单行节距 31.2pt，与中文封面呼应
+  \ecnu@cvline[\ecnu@ce@f]{{\fontsize{12}{31.2}\selectfont\bfseries
+      \ifecnu@prof\ecnu@enblockprof\else\ecnu@enblock\fi}}%
+  \ecnu@cvline[\ecnu@ce@g]{{\fontsize{10.5}{14}\selectfont\ecnu@monthen\ \ecnu@year}}%
+  \endgroup
+  \restoregeometry
+}
+
+%==========================================================
+% 七、声明页（原创性声明 + 著作权使用声明，同页；学士为诚信承诺 + 使用授权两页）
+%   版式按官方样张（2020 年研究生手册样张第 9 页扫描件）校准：五号字、行距 18pt、每段首行缩进，
+%   签名行与日期行是粗体；文字是研究生院的官方文本，不要改动。
+%==========================================================
+\newcommand{\ecnu@masterdeclaration}{%
+  \clearpage
+  \thispagestyle{empty}%
+  \begingroup
+  \linespread{1.0}\songti\fontsize{10.5}{18}\selectfont
+  \setlength{\parindent}{21pt}%
+  \ecnu@cvline*[\ecnu@fm@dtop]{{\heiti\bfseries\zihao{4}华东师范大学学位论文原创性声明}}%
+  \ecnu@para{\ecnu@fm@dpone}{郑重声明：本人呈交的学位论文《\ecnu@title@plain》，是在华东师范大学攻读硕士/博士（请勾选）学位期间，在导师的指导下进行的研究工作及取得的研究成果。除文中已经注明引用的内容外，本论文不包含其他个人已经发表或撰写过的研究成果。对本文的研究做出重要贡献的个人和集体，均已在文中作了明确说明并表示谢意。}%
+  \ecnu@para{\ecnu@fm@dsigone}{\textbf{作者签名：}\underline{\hspace{3.8cm}}}%
+  \ecnu@para{\ecnu@fm@ddateone}{\textbf{日期：\ \ \ \ 年\ \ \ 月\ \ \ 日}}%
+  \ecnu@cvline[\ecnu@fm@dtwo]{{\heiti\bfseries\zihao{4}华东师范大学学位论文著作权使用声明}}%
+  \ecnu@para{\ecnu@fm@dptwo}{《\ecnu@title@plain》系本人在华东师范大学攻读学位期间在导师指导下完成的硕士/博士（请勾选）学位论文，本论文的著作权归本人所有。本人同意华东师范大学根据相关规定保留和使用本学位论文，并向主管部门和学校指定的相关机构送交学位论文的印刷版和电子版；允许学位论文进入华东师范大学图书馆及数据库被查阅、借阅；同意学校将学位论文加入全国博士、硕士学位论文共建单位数据库进行检索，将学位论文的标题和摘要汇编出版，采用影印、缩印或者其它方式合理复制学位论文。}%
+  \ecnu@para{\ecnu@fm@dbelong}{本学位论文属于（请勾选）}%
+  \ecnu@para{\ecnu@fm@done}{（\ \ ）1.\ 经华东师范大学相关部门审查核定的“内部”或“涉密”学位论文*，于\ \ \ \ 年\ \ \ 月\ \ \ 日解密，解密后适用上述授权。}%
+  \ecnu@para{\ecnu@fm@dtwoi}{（\ \ ）2.\ 不保密，适用上述授权。}%
+  \ecnu@para{\ecnu@fm@dsigtwo}{\textbf{导师签名：}\underline{\hspace{3.8cm}}\hfill\textbf{本人签名：}\underline{\hspace{3.8cm}}}%
+  \ecnu@para{\ecnu@fm@ddatetwo}{\hfill \ \ \ \ 年\ \ \ 月\ \ \ 日\hspace{2em}}%
+  \ecnu@para{\ecnu@fm@dnote}{*“涉密”学位论文应是已经华东师范大学学位评定委员会办公室或保密委员会审定过的学位论文（需附获批的《华东师范大学研究生申请学位论文“涉密”审批表》方为有效），未经上述部门审定的学位论文均为公开学位论文。此声明栏不填写的，默认为公开学位论文，均适用上述授权）。}%
+  \endgroup
+}
+
+% 本科生（学士学位）论文的诚信承诺与使用授权说明，各占一页。
+% 没有官方扫描件可量，两套模板用同一组数值：小四、行距 22pt，标题行顶 2.54cm。
+\newcommand{\ecnu@bacheldeclaration}{%
+  \clearpage
+  \thispagestyle{empty}%
+  \begingroup
+  \linespread{1.0}\songti\fontsize{12}{22}\selectfont
+  \setlength{\parindent}{24pt}%
+  \ecnu@cvline*[\ecnu@fm@btop]{{\heiti\bfseries\zihao{4}华东师范大学学位论文诚信承诺}}%
+  \ecnu@para{\ecnu@fm@bp}{本毕业论文是本人在导师指导下独立完成的，内容真实、可靠。本人在撰写毕业论文过程中不存在请人代写、抄袭或者剽窃他人作品、伪造或者篡改数据以及其他学位论文作假行为。}%
+  \ecnu@para{0pt}{本人清楚知道学位论文作假行为将会导致行为人收到不授予/撤销学位、开除学籍等处理（处分）决定。本人如果被查证在撰写本毕业论文过程中存在学位论文作假行为，愿意接受学校依法作出的处理（处分）决定。}%
+  \ecnu@para{\ecnu@fm@bsign}{\noindent\hspace{1em}承诺人签名：\underline{\hspace{4.2cm}}\hfill 日期：\ \ \ \ 年\ \ \ 月\ \ \ 日\hspace{1em}}%
+  \endgroup
+  \clearpage
+  \thispagestyle{empty}%
+  \begingroup
+  \linespread{1.0}\songti\fontsize{12}{22}\selectfont
+  \setlength{\parindent}{24pt}%
+  \ecnu@cvline*[\ecnu@fm@btop]{{\heiti\bfseries\zihao{4}华东师范大学学位论文使用授权说明}}%
+  \ecnu@para{\ecnu@fm@bp}{本论文的研究成果归华东师范大学所有，本论文的研究内容不得以其它单位的名义发表。本学位论文作者和指导教师完全了解华东师范大学有关保留、使用学位论文的规定，即：学校有权保留并向国家有关部门或机构送交论文的复印件和电子版，允许论文被查阅和借阅；本人授权华东师范大学可以将论文的全部或部分内容编入有关数据库进行检索、交流，可以采用影印、缩印或其他复制手段保存论文和汇编本学位论文。}%
+  \ecnu@para{0pt}{保密的毕业论文（设计）在解密后应遵守此规定。}%
+  \ecnu@para{\ecnu@fm@bsign}{\noindent\hspace{1em}作者签名：\underline{\hspace{4.2cm}}\hfill 导师签名：\underline{\hspace{4.2cm}}}%
+  \ecnu@para{\ecnu@fm@bdate}{\noindent\hfill 日期：\ \ \ \ 年\ \ \ 月\ \ \ 日\hspace{1em}}%
+  \endgroup
+}
+
+% 声明页入口：学士走本科生两页承诺书，硕士/博士走研究生原创性声明。
+\newcommand{\makedeclaration}{%
+  \ifx\ecnu@degree\ecnu@bachelorstr
+    \ecnu@bacheldeclaration
+  \else
+    \ecnu@masterdeclaration
+  \fi}
+
+%==========================================================
+% 八、答辩委员会成员名单
+%   官方样张（2020 年研究生手册样张第 10 页）：黑体四号居中标题"XXX 硕士学位论文答辩委员会成员名单"，
+%   下面是全框线表，表宽 13.4cm、行高 22.75pt。表格体由使用者传入。
+%==========================================================
+\newcommand{\makecommittees}[1]{%
+  \clearpage
+  \thispagestyle{empty}%
+  \ecnu@cvline*[\ecnu@fm@ctop]{{\heiti\bfseries\zihao{4}%
+      \ifecnu@blind\else\ecnu@author\ \fi\ecnu@degtitle 答辩委员会成员名单}}%
+  \par\vspace{\ecnu@fm@ctable}%
+  \begingroup
+    \linespread{1.0}\songti\zihao{5}%
+    \renewcommand{\arraystretch}{1.806}% 1.806 × 12.6pt = 22.75pt
+    \noindent{\centering #1\par}%
+  \endgroup
+}
+% 答辩委员会名单表格（全框线，官方样张样式；固定宽 13.4cm，四列等宽）
+% 用法：\committeetable{王五 & 教授 & 复旦大学 & 主席 \\ 赵六 & 教授 & 上海交通大学 & }
+\newcommand{\committeetable}[1]{%
+  \begin{tabular*}{13.4cm}{@{\extracolsep{\fill}}|c|c|c|c|}
+    \hline
+    姓名 & 职称 & 单位 & 备注 \\ \hline
+    #1
+    \hline
+  \end{tabular*}}%
+
+%==========================================================
+% 九、摘要
+%   官方样张批注：摘要标题"黑体，小三号"；正文"宋体，小四号"，首行缩进；
+%   关键词标签"黑体，四号"，关键词"宋体，小四号"。
+%==========================================================
+\newcommand{\cnabstract}[2]{%
+  \clearpage
+  \phantomsection
+  \ecnu@cvline*[\ecnu@fm@atop]{{\heiti\bfseries\zihao{-3}\ecnu@abstracttitle}}%
+  \ecnu@para{\ecnu@fm@ap}{#1}%
+  \par\vspace{\ecnu@fm@akw}\noindent{\heiti\bfseries\zihao{4} 关键词：}{\songti\zihao{-4}#2}\par
+}
+% 英文摘要：字体全部为 Times New Roman；Keywords 粗体，关键词斜体（2020 手册样张）
+\newcommand{\enabstract}[2]{%
+  \clearpage
+  \phantomsection
+  \ecnu@cvline*[\ecnu@fm@etop]{{\rmfamily\fontsize{15}{18}\selectfont\bfseries ABSTRACT}}%
+  \ecnu@para{\ecnu@fm@ep}{{\rmfamily #1}}%
+  \par\vspace{\ecnu@fm@ekw}\noindent{\rmfamily\bfseries Keywords:\ }{\rmfamily\itshape #2}\par
+}
+
+%==========================================================
+% 九点五、交叉引用（中文论文习惯写法，不依赖 cleveref）
+%   \figref{fig:x}   -> 图 3-1        \tabref{tab:x}   -> 表 2-1
+%   \eqrefn{eq:x}    -> 式 (2-1)      \chapref{...}    -> 第二章 / 附录 A
+%   \secref{...}     -> 第 2.1 节
+%==========================================================
+\newcommand{\figref}[1]{图~\ref{#1}}
+\newcommand{\tabref}[1]{表~\ref{#1}}
+\newcommand{\eqrefn}[1]{式~(\ref{#1})}
+% chapref：引用章标题也用中文数字（与「第五章」一致）。
+% 直读 aux 的 r@<label>（{{值}{页码}}），不经可展开 \ref —— zhnumber 的
+% 数字扫描不吃 robust 宏（refcount 方案实测冲突）。
+% 附录章的 \thechapter 是字母 A/B/…，用 \ecnu@appx@A … 标记识别后写成"附录 A"。
+% 每个字母一个标记宏（\ecnu@appx@A … \ecnu@appx@Z），用来在 \chapref 里识别附录章。
+% 逐个显式定义而不用 \@for 循环：循环变量在 \csname … \endcsname 里展开时会与
+% LaTeX 内核的文件名处理（同样靠 \csname）互相干扰，实测报
+% "Use of csname doesn't match its definition"。
+\expandafter\def\csname ecnu@appx@A\endcsname{A}
+\expandafter\def\csname ecnu@appx@B\endcsname{B}
+\expandafter\def\csname ecnu@appx@C\endcsname{C}
+\expandafter\def\csname ecnu@appx@D\endcsname{D}
+\expandafter\def\csname ecnu@appx@E\endcsname{E}
+\expandafter\def\csname ecnu@appx@F\endcsname{F}
+\expandafter\def\csname ecnu@appx@G\endcsname{G}
+\expandafter\def\csname ecnu@appx@H\endcsname{H}
+\expandafter\def\csname ecnu@appx@I\endcsname{I}
+\expandafter\def\csname ecnu@appx@J\endcsname{J}
+\expandafter\def\csname ecnu@appx@K\endcsname{K}
+\expandafter\def\csname ecnu@appx@L\endcsname{L}
+\expandafter\def\csname ecnu@appx@M\endcsname{M}
+\expandafter\def\csname ecnu@appx@N\endcsname{N}
+\expandafter\def\csname ecnu@appx@O\endcsname{O}
+\expandafter\def\csname ecnu@appx@P\endcsname{P}
+\expandafter\def\csname ecnu@appx@Q\endcsname{Q}
+\expandafter\def\csname ecnu@appx@R\endcsname{R}
+\expandafter\def\csname ecnu@appx@S\endcsname{S}
+\expandafter\def\csname ecnu@appx@T\endcsname{T}
+\expandafter\def\csname ecnu@appx@U\endcsname{U}
+\expandafter\def\csname ecnu@appx@V\endcsname{V}
+\expandafter\def\csname ecnu@appx@W\endcsname{W}
+\expandafter\def\csname ecnu@appx@X\endcsname{X}
+\expandafter\def\csname ecnu@appx@Y\endcsname{Y}
+\expandafter\def\csname ecnu@appx@Z\endcsname{Z}
+\newcommand{\chapref}[1]{%
+  \@ifundefined{r@#1}{第\ref{#1}章}{%
+    % 要展开两层（三个 \expandafter）：\csname r@#1\endcsname 得到的只是宏 \r@#1 本身，
+    % 参数里装的还是这个宏（v0.x 的"第一千一百零一章"就是这么来的）。
+    % hyperref 的标签有五个字段（值、页码、标题、锚点、扩展），多出来的几组要吸收掉，不能漏到正文里。
+    \expandafter\expandafter\expandafter\ecnu@chapref@a\csname r@#1\endcsname{}{}{}{}{}\@nil}}
+% 标签指向的不是章（值里带小数点，如"A.1"）时按节引用，避免 zhnumber 解析出错
+% ctex 写进 aux 的章号是中文数字（"一"），number=\arabic{chapter} 的写法才是阿拉伯数字；
+% 所以只有标签是纯数字时才过 \zhnumber，否则原样输出。
+\newcommand{\ecnu@haszh}[1]{%
+  \def\ecnu@haszh@r{0}%
+  \@tfor\ecnu@c:=零一二三四五六七八九十百千万\do{%
+    \expandafter\in@\expandafter{\ecnu@c}{#1}\ifin@ \gdef\ecnu@haszh@r{1}\fi}%
+  \ifnum\ecnu@haszh@r=1 \expandafter\@firstoftwo\else \expandafter\@secondoftwo\fi}
+\def\ecnu@chapref@a#1#2#3#4#5#6#7\@nil{%
+  \@ifundefined{ecnu@appx@#1}{%
+    \in@{.}{#1}\ifin@ 第~#1~节\else
+      \ecnu@haszh{#1}{第#1章}{第\zhnumber{#1}章}\fi}{附录~#1}}
+\newcommand{\secref}[1]{第~\ref{#1}~节}
+% 放在浮动环境内部，图、双语题注和来源一起移动。亦可单独排一段说明。
+\newcommand{\ecnu@floatnote}[2]{\par\smallskip
+  {\raggedright\parindent=0pt\songti\zihao{5}\setlength{\baselineskip}{11pt}\noindent #1#2\par}}
+\newcommand{\figsource}[1]{\ecnu@floatnote{资料来源：}{#1}}
+\newcommand{\tabnote}[1]{\ecnu@floatnote{注：}{#1}}
+% 中英双语题注：中文 \caption 照常用（进插图/附表清单），英文题注排在中文题注之后、
+% 不进清单。自动带上 "Figure N / Table N"（按所在的 figure / table 环境判断），与 Typst 侧
+% ecnu-figure(caption-en:) 对齐。图放在 \caption 之后；表也放在 \caption 之后（表题在表上方）。
+%   \caption{不同任务规模下的平均完成时间}\ECNUencaption{Average completion time ...}
+\def\ecnu@captype@table{table}
+\newcommand{\ECNUencaption}[1]{%
+  \par\vspace{2pt}%
+  {\centering\rmfamily\zihao{5}%
+   \ifx\@captype\ecnu@captype@table Table~\thetable\else Figure~\thefigure\fi\quad #1\par}}
+
+%==========================================================
+% 九点六、符号表（可选，部分院系要求）
+%   \notation{ \notationentry{符号}{含义} ... }
+%==========================================================
+\newcommand{\notationentry}[2]{#1 & #2 \\}
+\newcommand{\notation}[1]{%
+  \clearpage
+  \phantomsection
+  \begin{center}{\heiti\bfseries\zihao{3}符\quad 号\quad 说\quad 明\par}\end{center}
+  \vspace{0.5cm}
+  \noindent\begin{tabular}{p{3.2cm}p{10.4cm}}
+    \toprule
+    符号 & 含义 \\ \midrule
+    #1
+    \bottomrule
+  \end{tabular}\par
+}
+
+%==========================================================
+% 十、结尾部分（不编号，进目录：参考文献 / 附录 / 作者简历 / 后记）
+%==========================================================
+% 不带章号的结尾章：参考文献、作者简历、后记
+% 可选参数：写进目录的额外行距（如 [17.8pt] 表示条目前空一行）。
+% 官方样张的目录在"结论"与"参考文献"之间空一行，后面的附录/后记/作者简历不空。
+\newcommand{\ecnu@backchapter}[2][]{%
+  \clearpage
+  \phantomsection
+  \chapter*{#2}%
+  \ifx\@empty#1\else\addtocontents{toc}{\protect\vspace{#1}}\fi
+  \addcontentsline{toc}{chapter}{#2}%
+  \markboth{#1}{#1}%
+}
+% 参考文献标题：natbib 的 thebibliography 会调用 \bibsection，这里让它走
+% \ecnu@backchapter，标题、目录项、页眉一次到位（main.tex 不必再手工加目录项）。
+\renewcommand{\bibsection}{\ecnu@backchapter[17.8pt]{\bibname}}
+\newcommand{\references}{\ecnu@backchapter{参考文献}}
+% GB/T 7714-2015 顺序编码制的引用标注：\ECNUcitestyle{super|inline}
+%   super  = 上标 [1]（国标顺序编码制的标准形式，也是 gbt7714 v2 的默认）
+%   inline = 行内 [1]
+% BibTeX 样式名随 gbt7714 版本变化（TeX Live 2023 起是 v2）：
+%   v2：gbt7714-numerical（上标与行内由 \citestyle 切换）
+%   v1.x：gbt7714-2015-super / gbt7714-2015-numerical
+% 本命令同时完成 \bibliographystyle，导言区不要再写 \bibliographystyle。
+% （v2 的判据是宏包里定义了 \bibstyle@gbt7714-numerical；不能查 .bst 文件是否存在，
+%   \IfFileExists 只搜 TeX 输入路径，找不到 BibTeX 的 bst 目录。）
+\@ifundefined{bibstyle@gbt7714-numerical}{\def\ecnu@gbt@new{0}}{\def\ecnu@gbt@new{1}}
+\newcommand{\ECNUcitestyle}[1]{%
+  \def\ecnu@tmp{#1}%
+  \def\ecnu@superstr{super}%
+  \ifx\ecnu@tmp\ecnu@superstr
+    \ifnum\ecnu@gbt@new=1
+      \bibliographystyle{gbt7714-numerical}\citestyle{super}%
+    \else
+      \bibliographystyle{gbt7714-2015-super}%
+    \fi
+  \else
+    \ifnum\ecnu@gbt@new=1
+      \bibliographystyle{gbt7714-numerical}\citestyle{numbers}%
+    \else
+      \bibliographystyle{gbt7714-2015-numerical}%
+    \fi
+  \fi}
+
+% 附录：带编号的章，自动标成"附录 A""附录 B"……
+%   \appendixchapter{补充实验数据}    ->  标题"附录 A 补充实验数据"
+% 附录里的节、图、表、公式随章编号：A.1、图 A-1、表 A-1、式 (A-1)。
+\newcommand{\appendixchapter}[1]{%
+  \ifecnu@appendix\else
+    \appendix
+    \ctexset{appendix={name={附录,\hspace{0.5em}}, number=\Alph{chapter}}}%
+    \ecnu@appendixtrue
+    \ecnu@set@tocline
+  \fi
+  \chapter{#1}}
+
+% 双盲送审时，"作者简历及科研成果""后记"里必然出现作者姓名，
+% 所以双盲版本整段替换成提示语——这是双盲送审最容易漏的一处。
+\newcommand{\ecnu@blindnote}{%
+  \noindent{\songti\zihao{-4}（双盲送审期间，本节内容已隐去。）\par}}
+% 后记：官方规定"字体应和论文正文有所区别"，用楷体小四。标题可用可选参数改（如 [致谢]）。
+\newcommand{\acknowledgements}[2][后记]{%
+  \ecnu@backchapter{#1}%
+  \ifecnu@blind\ecnu@blindnote\else{\kaishu\zihao{-4}#2\par}\fi}
+\newcommand{\achievements}[1]{%
+  \ecnu@backchapter{作者简历及在学期间所取得的科研成果}%
+  \ifecnu@blind\ecnu@blindnote\else
+    % 这一节常含专利号、DOI、标准号等几乎无法断开的长串。
+    % \sloppy 放宽断行容差，避免 Overfull \hbox 把内容顶出版心。
+    \begingroup\sloppy\hbadness=10000\relax#1\endgroup
+  \fi}
+
+\hypersetup{hidelinks,bookmarksnumbered=true}
+% PDF 元数据：方便归档与检索。pdftitle 用不含 | 的纯文本标题
+%（\ecnu@title@plain 含 \tl_use 之类的不可展开命令，hyperref 会整个丢弃）。
+\AtBeginDocument{%
+  \hypersetup{%
+    pdftitle={\ecnu@title@meta},
+    pdfauthor={\ifecnu@blind\else\ecnu@author\fi},
+    pdfsubject={华东师范大学\ecnu@degree 学位论文},
+  }%
+}
+
+%==========================================================
+% 十一、代码排版（可选）
+%   导言区加载 listings 时，这里给出一套与论文版式协调的默认值：
+%   小五等宽、左侧华师红竖线、注释灰色、自动折行。不加载 listings 则什么都不做。
+%   用法：\begin{lstlisting}[language=Python] ... \end{lstlisting}
+%==========================================================
+% listings 自己在 \AtBeginDocument 里才建计数器、定义 \thelstlisting（它是在本样式
+% 之后由 meta.tex 加载的，钩子排在我们的后面），所以这里要挂到 begindocument/end
+% 钩子，等它定义完再改成与图表一致的"代码 3-1"写法。
+\newcommand{\ecnu@lst@setup}{%
+  \renewcommand{\lstlistingname}{代码}%
+  \renewcommand{\thelstlisting}{\thechapter-\arabic{lstlisting}}%
+  \renewcommand{\lst@makecaption}[2]{\par\vspace{4pt}{\centering\songti\rmfamily\zihao{5}##1\quad ##2\vspace{10pt}\par}}%   % 题注与代码之间空 10pt（\vspace 写在段落里；写在 \par 后面会被 listings 吞掉）
+  \lstset{
+    % 行距固定 12pt：basicstyle 里的 \linespread 归 1，否则 9pt 字会继承正文行距（实测 18.75pt）
+    basicstyle={\linespread{1}\ttfamily\fontsize{9pt}{12pt}\selectfont},
+    keywordstyle=\color{ecnu-dark},
+    commentstyle=\color{gray}\kaishu,
+    stringstyle=\color{black!70},
+    frame=leftline, framerule=1.4pt, rulecolor=\color{ecnu},
+    backgroundcolor=\color{black!4},
+    framesep=6pt, xleftmargin=1em, xrightmargin=0.2em,
+    aboveskip=21pt, belowskip=13pt,
+    breaklines=true, breakatwhitespace=true,
+    columns=flexible, showstringspaces=false, tabsize=2,
+    extendedchars=false,
+  }}
+\AddToHook{begindocument/end}{\@ifpackageloaded{listings}{\ecnu@lst@setup}{}}
+
+%==========================================================
+% 十二、统一统计图组件：\ECNUbarchart
+%   与 Typst 侧 ecnu-barchart 同一视觉规范：同一品牌色（ecnu）、
+%   同一标签字号（五号）、同一直角柱、同等柱间距、柱顶同样标数值。
+%   用法：
+%     \ECNUbarchart{甲=12,乙=30,丙=8}
+%     \ECNUbarchart[height=4.2cm,unit=\%]{甲=12,乙=30}
+%   刻意不依赖 pgfplots/tikz —— 用纯 LaTeX 盒子绘制，任何 TeX Live 都能直接编译。
+%   实现保持纯 LaTeX：\@for 拆列表、计数器记最大值、\dimexpr 算柱高，
+%   不在 expl3 与 LaTeX 两种作用域之间交换名字。
+%==========================================================
+\newlength{\ecnu@bc@hdim}   % 柱区高度（最大柱的 rule 高度）
+\newlength{\ecnu@bc@barw}   % 单柱宽
+\newlength{\ecnu@bc@gapd}   % 柱间距
+\newcount\ecnu@bc@maxv      % 最大值
+\newcount\ecnu@bc@curv      % 当前值
+\def\ecnu@bc@label{}
+\def\ecnu@bc@height{5cm}
+\def\ecnu@bc@barwidth{1.1cm}
+\def\ecnu@bc@gap{0.6cm}
+\def\ecnu@bc@unit{}
+\def\ecnu@bc@labelsize{\zihao{5}}
+\def\ecnu@bc@showvalues{1}
+\define@key{ecnubc}{height}{\def\ecnu@bc@height{#1}}
+\define@key{ecnubc}{bar-width}{\def\ecnu@bc@barwidth{#1}}
+\define@key{ecnubc}{gap}{\def\ecnu@bc@gap{#1}}
+\define@key{ecnubc}{unit}{\def\ecnu@bc@unit{#1}}
+\define@key{ecnubc}{label-size}{\def\ecnu@bc@labelsize{#1}}
+\define@key{ecnubc}{show-values}{\def\ecnu@bc@showvalues{1}}
+\define@key{ecnubc}{hide-values}{\def\ecnu@bc@showvalues{0}}
+
+% 把 "标签=数值" 拆开：标签进 \ecnu@bc@label，数值进计数器 \ecnu@bc@curv
+\def\ecnu@bc@scanitem#1=#2\@nil{%
+  \def\ecnu@bc@label{#1}%
+  \ecnu@bc@curv=#2\relax
+  \ifnum\ecnu@bc@curv>\ecnu@bc@maxv
+    \ecnu@bc@maxv=\ecnu@bc@curv
+  \fi
+}
+
+% 画一列（#1 标签 #2 数值 #3 柱高尺寸）
+% 用 minipage 而非手工嵌套 \hbox/\vbox：嵌套层级一多就容易多一个少一个花括号。
+% 柱体用自然高度的 \vbox：固定高度时"柱顶数值"那一行会被算进同一个固定高度里，
+% 最大柱那列必然溢出（实测 8.27pt）。自然高度 + minipage[b] 对齐柱底即可。
+\newcommand{\ECNUbarchartcolumn}[3]{%
+  \begin{minipage}[b]{\ecnu@bc@barw}
+    \centering
+    \vbox{%
+      \hbox to \ecnu@bc@barw{\hfil\ifnum\ecnu@bc@showvalues=1 {\ecnu@bc@labelsize #2\ecnu@bc@unit}\fi\hfil}%
+      \hbox to \ecnu@bc@barw{\hfil\color{ecnu}\rule{\ecnu@bc@barw}{#3}\hfil}%
+    }%
+    \par\kern 2pt
+    {\ecnu@bc@labelsize #1}
+  \end{minipage}%
+  \hskip\ecnu@bc@gapd
+}
+
+\newcommand{\ECNUbarchart}[2][]{%
+  \begingroup
+  \setkeys{ecnubc}{#1}%
+  \setlength{\ecnu@bc@hdim}{\ecnu@bc@height}%
+  \setlength{\ecnu@bc@barw}{\ecnu@bc@barwidth}%
+  \setlength{\ecnu@bc@gapd}{\ecnu@bc@gap}%
+  \ecnu@bc@maxv=0\relax
+  % 第一遍：求最大值
+  \@for\ecnu@bc@it:=#2\do{%
+    \expandafter\ecnu@bc@scanitem\ecnu@bc@it\@nil
+  }%
+  % 全部数值为 0 时分母会是 0（除零报错），钳到 1。
+  \ifnum\ecnu@bc@maxv=0 \def\ecnu@bc@maxv{1} \fi
+  % 第二遍：逐列绘制（柱高按最大值等比缩放）
+  \@for\ecnu@bc@it:=#2\do{%
+    \expandafter\ecnu@bc@scanitem\ecnu@bc@it\@nil
+    \ECNUbarchartcolumn{\ecnu@bc@label}{\the\ecnu@bc@curv}%
+      {\dimexpr\ecnu@bc@hdim * \number\ecnu@bc@curv / \number\ecnu@bc@maxv\relax}%
+  }%
+  \endgroup
+}
+
+\endinput
