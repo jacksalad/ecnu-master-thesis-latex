@@ -617,10 +617,10 @@
 
 %==========================================================
 % 六、封面
-% 封面标识默认用普通字体排出校名，可在 meta.tex 中重定义。
+% 中文封面上的校徽与书法校名垂直居中，可在 meta.tex 中重定义。
 \newcommand{\ECNUcovermark}{%
-  \parbox[b][24mm][c]{\linewidth}{\centering
-    \songti\bfseries\fontsize{36}{42}\selectfont 华东师范大学\par}}
+  \includegraphics[height=24mm]{assets/ecnu-emblem.pdf}\hspace{4mm}%
+  \raisebox{3.5mm}{\includegraphics[height=17mm]{assets/ecnu-name.pdf}}}
 % ---------- 超宽内容自动缩放 ----------
 % 化学/物理方向的长反应式（chemfig）、宽表、超长公式常常超过版心。
 % \ECNUfitbox 把内容等比缩到版心宽度；不超宽时原样输出，字号不变。

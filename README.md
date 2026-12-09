@@ -35,7 +35,7 @@ latexmk -xelatex main.tex
 
 调整字号和行距时，在 `ecnuthesis.sty` 中查找 `\geometry`、`\linespread` 和 `\ctexset`；图表题注由 `\captionsetup` 管理。前置页各自有独立间距。中文封面由 `\makecover` 排版，`\ecnu@cv@*` 控制各行间距，`\ecnu@title@render` 控制题名首行的基线和下划线。
 
-公开预览的校名使用普通字体。若已取得适用的校徽校名组合图，可把文件保存为 `local-assets/school-mark.pdf`，在 `meta.tex` 末尾加入：
+中文封面默认并排显示校徽和书法校名，两者垂直居中。若需换用获准使用的组合图，可将图片保存为 `local-assets/school-mark.pdf`，并在 `meta.tex` 末尾加入以下定义。
 
 ```tex
 \renewcommand{\ECNUcovermark}{%
@@ -43,10 +43,10 @@ latexmk -xelatex main.tex
     {local-assets/school-mark.pdf}}
 ```
 
-改动样式后，先用 `latexmk -xelatex main.tex` 编译默认示例，再试一次两行中文题目。检查封面基线、题名下划线、正文第一页的引用，以及图表清单列出的页码。`.gitignore` 已排除编译辅助文件和本地标识素材；随仓库提交的 `main.pdf` 使用文字校名。
+改动样式后，先用 `latexmk -xelatex main.tex` 编译默认示例，再试一次两行中文题目。检查封面基线、题名下划线、正文第一页的引用，以及图表清单列出的页码。
 
 ## 来源与许可
 
-模板代码和使用文档采用 [MIT 许可证](LICENSE)。学位声明依据华东师范大学学位论文样张，正式提交时请核对所在院系当期版本。校徽与书法校名由学校管理，使用者可按授权自行配置。
+模板代码和使用文档采用 [MIT 许可证](LICENSE)。学位声明依据华东师范大学学位论文样张，正式提交时请核对所在院系当期版本。校徽取自学校的《标志形态ABC》，书法校名矢量图取自 modern-ecnu-thesis。两项学校标识随模板提供给华东师范大学师生排版学位论文。
 
 中文字体会优先选择可用系统字体，缺少相应字体时使用 TeX 发行版的候选字体。仓库没有附带字体文件。
