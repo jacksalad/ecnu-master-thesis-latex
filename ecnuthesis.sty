@@ -53,9 +53,7 @@
 %      \heiti、\kaishu、\fangsong 指向的是 zhsong / zhhei / zhkai / zhfs 四个
 %      "命名族"。不重新声明这四个族，页眉、目录、封面、标题排出来的仍是 Fandol
 %      （Windows 上也一样），生僻字在标题里就是空框。
-%   2) newtxmath 在加载时快照 \rmdefault 作为公式里的 operators 字体（数字、
-%      \mathrm、\log）。它必须排在 \setmainfont 之后，否则公式里的数字是 Latin Modern。
-%   3) SimHei、FandolHei 没有粗体字形时不加 AutoFakeBold，"粗黑体"标题实际是常规字重。
+%   2) SimHei、FandolHei 没有粗体字形时不加 AutoFakeBold，"粗黑体"标题实际是常规字重。
 %
 %   需要手动指定时，在 \usepackage{ecnuthesis} 之后直接
 %   \setCJKmainfont{...} / \setmainfont{...} 覆盖即可。
@@ -76,18 +74,13 @@
 \IfFileExists{/System/Library/Fonts/STHeiti Medium.ttc}{\ecnu@tnrtrue}{}
 \ifecnu@tnr
   \setmainfont{Times New Roman}%
-  \setmathrm{Times New Roman}%
 \else
   \setmainfont[
     BoldFont=texgyretermes-bold.otf,
     ItalicFont=texgyretermes-italic.otf,
     BoldItalicFont=texgyretermes-bolditalic.otf,
   ]{texgyretermes-regular.otf}%
-  \setmathrm{texgyretermes-regular.otf}%
 \fi
-% \setmathrm 另建一份不带 mapping=tex-text 的同款字体族，专供公式里的数字与 \mathrm 使用：
-% 正文族带着 mapping 直接当数学字体用，XeTeX 会报
-% "Internal error: bad native font flag in `map_char_to_glyph'"。
 % 无衬线：TeX Gyre Heros（Helvetica 度量兼容）。gbt7714 的文献类型标识 [C]/[J]/[M]
 % 用 \textsf，不设置会退成 Latin Modern Sans 并报警。
 \IfFontExistsTF{texgyreheros-regular.otf}%
@@ -173,38 +166,31 @@
 \fi
 % 中文斜体在没有独立斜体的平台上由 AutoFakeSlant 兜底（宋体、黑体都没有意大利体）
 
-% ---------- 数学字体：Times 度量的 newtxmath ----------
-% 必须排在上面所有 \setmainfont / \setmathrm / \setmonofont 之后。
-% newtxmath 默认把 operators（数字、\mathrm）声明成 OT1 编码 + \rmdefault：
-% 那是给 Type1 字体用的；这里 \rmdefault 是 fontspec 的原生字体族，OT1 下没有定义，
-% 结果要么悄悄换成 Latin Modern，要么直接报 XeTeX 内部错误。
-% 所以用 noOT1 让它留在 TU 编码，再把 operators 指到 fontspec 为数学准备的那份
-% 不带 mapping 的字体族（\setmathrm 建立的 \g__fontspec_mathrm_tl）。
-% fontspec 检测到 newtxmath 已加载就不会再用 Computer Modern 接管数学字体。
-\RequirePackage[noOT1]{newtxmath}
-\ExplSyntaxOn
-\DeclareSymbolFont{operators}{TU}{\g__fontspec_mathrm_tl}{m}{n}
-\SetSymbolFont{operators}{bold}{TU}{\g__fontspec_mathrm_tl}{b}{n}
-\DeclareSymbolFontAlphabet\mathrm{operators}
-\DeclareMathAlphabet{\mathbf}{TU}{\g__fontspec_mathrm_tl}{b}{n}
-\DeclareMathAlphabet{\mathit}{TU}{\g__fontspec_mathrm_tl}{m}{it}
-\DeclareMathAlphabet{\mathtt}{TU}{\g__fontspec_mathtt_tl}{m}{n}
-\ExplSyntaxOff
-% 数学重音符号（\bar \hat \tilde …）默认取自 operators。原生 OpenType/TrueType 字体做不了
-% \mathaccent，XeTeX 会直接报 "Internal error: bad native font flag in
-% `map_char_to_glyph'"（只要正文里出现一个 \bar 就整篇编不出来）。
-% fontspec 的做法是改指到 Computer Modern（OT1/cmr）；这里改指到 TeX Live 自带的
-% TeX Gyre Termes Type1 版本（T1 编码，任何 TeX Live 都有），与 Times 正文同源。位置为 T1 编码。
-\DeclareSymbolFont{ecnuaccents}{T1}{qtm}{m}{n}
-\SetSymbolFont{ecnuaccents}{bold}{T1}{qtm}{b}{n}
-\DeclareMathAccent{\grave}{\mathalpha}{ecnuaccents}{0}
-\DeclareMathAccent{\acute}{\mathalpha}{ecnuaccents}{1}
-\DeclareMathAccent{\hat}{\mathalpha}{ecnuaccents}{2}
-\DeclareMathAccent{\tilde}{\mathalpha}{ecnuaccents}{3}
-\DeclareMathAccent{\mathring}{\mathalpha}{ecnuaccents}{6}
-\DeclareMathAccent{\check}{\mathalpha}{ecnuaccents}{7}
-\DeclareMathAccent{\breve}{\mathalpha}{ecnuaccents}{8}
-\DeclareMathAccent{\bar}{\mathalpha}{ecnuaccents}{9}
+% ---------- 公式字体：读取完 meta.tex 后统一应用于行内和行间公式 ----------
+\RequirePackage[mathrm=sym,mathbf=sym,mathit=sym]{unicode-math}
+\def\ecnu@mathfont{word}
+\define@key{ecnu}{math-font}{\def\ecnu@mathfont{#1}}
+\newcommand{\ecnu@latexmath}{%
+  \IfFontExistsTF{NewCMMath-Book.otf}
+    {\setmathfont{NewCMMath-Book.otf}}
+    {\setmathfont{latinmodern-math.otf}}}
+\AddToHook{begindocument/before}{%
+  \def\ecnu@wordmathstyle{word}%
+  \def\ecnu@latexmathstyle{latex}%
+  \ifx\ecnu@mathfont\ecnu@wordmathstyle
+    \IfFontExistsTF{Cambria Math}
+      {\setmathfont{Cambria Math}}
+      {\PackageWarning{ecnuthesis}{Cambria Math not found. Using LaTeX math fonts}%
+       \ecnu@latexmath}%
+  \else\ifx\ecnu@mathfont\ecnu@latexmathstyle
+    \ecnu@latexmath
+  \else
+    % 其他取值直接按 OpenType 数学字体名查找。
+    \IfFontExistsTF{\ecnu@mathfont}
+      {\setmathfont{\ecnu@mathfont}}
+      {\PackageWarning{ecnuthesis}{Math font '\ecnu@mathfont' not found. Using LaTeX math fonts}%
+       \ecnu@latexmath}%
+  \fi\fi}
 
 \newcommand{\ECNUversion}{1.0}%
 \typeout{ecnuthesis v\ECNUversion: 中文正文 = \ecnu@songfile ; 中文标题 = \ecnu@heifile ; 楷体 = \ecnu@kaifile}
@@ -231,12 +217,14 @@
 %     title titleen author authoren studentid department departmenten major majoren
 %     direction directionen category categoryen field fielden advisor advisoren
 %     clc secret year month monthname
-%     toc-style official/simple   abstract-title 内容摘要
+%     toc-style numeric/simple/official   abstract-title 内容摘要
 %==========================================================
 \newif\ifecnu@blind      \ecnu@blindfalse
 \newif\ifecnu@prof       \ecnu@proffalse
 \newif\ifecnu@equivalent  \ecnu@equivalentfalse
-\newif\ifecnu@toc@official \ecnu@toc@officialtrue
+\def\ecnu@tocstyle{numeric}
+\def\ecnu@officialstyle{official}
+\def\ecnu@simplestyle{simple}
 \newif\ifecnu@appendix   \ecnu@appendixfalse
 \def\ecnu@entrance{fulltime}   % fulltime 全日制 / parttime 非全日制 / employed 在职攻读
 
@@ -287,12 +275,11 @@
 % 摘要标题：2020 手册样张是"摘要"，早期规定样张是"内容摘要"，2021 手册样张是"中文摘要"
 \define@key{ecnu}{abstract-title}{\def\ecnu@abstracttitle{#1}}
 % 目录条目形式（见"四、目录"）：
+%   numeric  = "1 引言 / 1.1 题名 / 1.1.1 题名"（默认）
 %   official = 官方样张 "1（第一章）引言 / 1.1（第一节）题名 / 2.1.1（一、）题名"
 %   simple   = "第一章 引言 / 1.1 题名 / 1.1.1 题名"
 \define@key{ecnu}{toc-style}{%
-  \def\ecnu@tmp{#1}%
-  \def\ecnu@simplestr{simple}%
-  \ifx\ecnu@tmp\ecnu@simplestr\ecnu@toc@officialfalse\else\ecnu@toc@officialtrue\fi
+  \def\ecnu@tocstyle{#1}%
   \ecnu@set@tocline}
 \newcommand{\ECNUsetup}[1]{%
   \setkeys{ecnu}{#1}%
@@ -362,21 +349,21 @@
   section = {
     format      = {\heiti\bfseries\zihao{4}},
     beforeskip  = 14pt,
-    afterskip   = 8pt,
+    afterskip   = 14pt,
     fixskip     = true,
   },
   subsection = {
     format      = {\heiti\bfseries\zihao{-4}},
-    beforeskip  = 10pt,
-    afterskip   = 6pt,
+    beforeskip  = 14pt,
+    afterskip   = 14pt,
     fixskip     = true,
   },
   % 四级标题：官方只规定到三级。需要时 \setcounter{secnumdepth}{4}，
   % 字号用小四宋体加粗，与三级标题（黑体）区分。
   subsubsection = {
     format      = {\songti\bfseries\zihao{-4}},
-    beforeskip  = 8pt,
-    afterskip   = 4pt,
+    beforeskip  = 14pt,
+    afterskip   = 14pt,
     fixskip     = true,
   },
 }
@@ -391,6 +378,8 @@
 \AtBeginDocument{%
   \normalfont
   \typeout{ecnuthesis: 西文正文 = \fontname\font}%
+  % 短行后也给分式和求和上限留出间距。
+  \setlength{\abovedisplayshortskip}{4pt plus 3pt}%
   \setlength{\parindent}{2\ccwd}% 正文首行缩进 2 字符
   \dimen@=25bp
   \advance\dimen@ by -0.05bp
@@ -461,7 +450,7 @@
 % \indent 强制起段并缩进。
 \newcommand{\ecnu@para}[2]{\par\vspace{#1}\indent #2\par}
 
-% 编号与标题之间的空隙：官方样张没有（"1（第一章）引言"），simple 风格保留一个 quad。
+% 编号与标题之间的空隙：官方样张没有（"1（第一章）引言"），numeric 和 simple 风格保留一个 quad。
 % 各级行首都不缩进（官方样张第 47 页逐行量取：三级的行首与章行首对齐），点线用 Times 小四
 % 的句点、点距 5.75pt（官方样张扫描件实测 6.0pt，Typst 侧同），页码用 Times 小四。
 % 注意 \titlerule* 的参数是相邻句点的间距（节距），不是句点之外再空多少。
@@ -500,8 +489,13 @@
 %   official：与三份官方样张一致，章行写"1（第一章）引言"，节行"1.1（第一节）题名"，
 %             三级"2.1.1（一、）题名"。附录章只写"附录 A"。
 %   simple  ："第一章 引言 / 1.1 题名 / 1.1.1 题名"。
+\newcommand{\ecnu@tocchapter}{%
+  \ifecnu@appendix 附录~\Alph{chapter}%
+  \else\ifx\ecnu@tocstyle\ecnu@simplestyle
+    \CTEXthechapter\hspace{.3em}%
+  \else\arabic{chapter}\fi\fi}
 \newcommand{\ecnu@set@tocline}{%
-  \ifecnu@toc@official
+  \ifx\ecnu@tocstyle\ecnu@officialstyle
     \renewcommand{\ecnu@tocgap}{}%
     \ctexset{
       chapter/tocline = {\CTEXifname{\protect\numberline{\ifecnu@appendix 附录~\Alph{chapter}\quad\else\arabic{chapter}（\CTEXthechapter）\fi}}{}##2},
@@ -511,7 +505,7 @@
   \else
     \renewcommand{\ecnu@tocgap}{\quad}%
     \ctexset{
-      chapter/tocline = {\CTEXifname{\protect\numberline{\CTEXthechapter\hspace{.3em}}}{}##2},
+      chapter/tocline = {\CTEXifname{\protect\numberline{\ecnu@tocchapter}}{}##2},
       section/tocline = {\CTEXifname{\protect\numberline{\CTEXthesection}}{}##2},
       subsection/tocline = {\CTEXifname{\protect\numberline{\CTEXthesubsection}}{}##2},
     }%
@@ -679,8 +673,7 @@
 \def\ecnu@ce@b{134.9pt}          % → East China Normal University
 \def\ecnu@ce@c{74.9pt}          % → Title:
 \def\ecnu@ce@d{9.1pt}           % → 英文题目
-\def\ecnu@ce@e{-2.2pt}           % → 题目下的横线
-\def\ecnu@ce@f{91.3pt}          % → 信息栏
+\def\ecnu@ce@f{98.7pt}          % → 信息栏
 \def\ecnu@ce@g{87.8pt}          % → 日期
 
 % 封面上的一行：行前留 #1 的间距（默认 0pt）。带星号用 \vspace*（页首第一行）。
@@ -795,21 +788,21 @@
 \def\ecnu@employedstr{employed}
 
 % 英文封面信息栏（官方样张：Department/School、Major、Research direction、Supervisor、Candidate）
+% 保留空栏的整行宽度，并给末行固定深度，避免下伸字母改变横线位置。
+\newcommand{\ecnu@enfield}[1]{%
+  \underline{\parbox[b]{9.1cm}{\raggedright\leavevmode#1\unskip\rule[-2.6pt]{0pt}{11pt}}}}
 \newcommand{\ecnu@enblock}{%
   \begin{tabular}{r@{\hspace{0.4em}}l}
-    Department/School: & \underline{\parbox[b]{9.1cm}{\ecnu@departmenten}} \\
-    Major:              & \underline{\parbox[b]{9.1cm}{\ecnu@majoren}} \\
-    Research direction: & \underline{\parbox[b]{9.1cm}{\ecnu@directionen}} \\
-    Supervisor:         & \underline{\parbox[b]{9.1cm}{\ifecnu@blind\else\ecnu@advisoren\fi}} \\
-    Candidate:          & \underline{\parbox[b]{9.1cm}{\ifecnu@blind\else\ecnu@authoren\fi}} \\
-  \end{tabular}}
-\newcommand{\ecnu@enblockprof}{%
-  \begin{tabular}{r@{\hspace{0.4em}}l}
-    Department/School: & \underline{\parbox[b]{9.1cm}{\ecnu@departmenten}} \\
-    Category:           & \underline{\parbox[b]{9.1cm}{\ecnu@categoryen}} \\
-    Field:              & \underline{\parbox[b]{9.1cm}{\ecnu@fielden}} \\
-    Supervisor:         & \underline{\parbox[b]{9.1cm}{\ifecnu@blind\else\ecnu@advisoren\fi}} \\
-    Candidate:          & \underline{\parbox[b]{9.1cm}{\ifecnu@blind\else\ecnu@authoren\fi}} \\
+    Department/School: & \ecnu@enfield{\ecnu@departmenten} \\
+    \ifecnu@prof
+      Category: & \ecnu@enfield{\ecnu@categoryen} \\
+      Field: & \ecnu@enfield{\ecnu@fielden} \\
+    \else
+      Major: & \ecnu@enfield{\ecnu@majoren} \\
+      Research direction: & \ecnu@enfield{\ecnu@directionen} \\
+    \fi
+    Supervisor: & \ecnu@enfield{\ifecnu@blind\else\ecnu@advisoren\fi} \\
+    Candidate: & \ecnu@enfield{\ifecnu@blind\else\ecnu@authoren\fi} \\
   \end{tabular}}
 
 \newcommand{\makecoveren}{%
@@ -829,11 +822,13 @@
   % 官方样张：East China Normal University 与 Title 均为 16pt Times New Roman Bold
   \ecnu@cvline[\ecnu@ce@b]{{\fontsize{16}{19}\selectfont\bfseries East China Normal University}}%
   \ecnu@cvline[\ecnu@ce@c]{{\fontsize{10.5}{13}\selectfont\bfseries Title:}}%
-  \ecnu@cvline[\ecnu@ce@d]{{\fontsize{16}{22}\selectfont\bfseries\ecnu@titleen\par}}%
-  \ecnu@cvline[\ecnu@ce@e]{\rule{\textwidth}{0.5pt}}%
+  % 先展开题名，让 ulem 在词间换行。每行的下划线避开 g、p、y 等下伸字母。
+  \ecnu@cvline[\ecnu@ce@d]{{\fontsize{16}{22}\selectfont\bfseries
+    \ULdepth=4.8pt\relax\renewcommand{\ULthickness}{0.5pt}%
+    \expandafter\uline\expandafter{\ecnu@titleen}\par}}%
   % 信息栏单行节距 31.2pt，与中文封面呼应
   \ecnu@cvline[\ecnu@ce@f]{{\fontsize{12}{31.2}\selectfont\bfseries
-      \ifecnu@prof\ecnu@enblockprof\else\ecnu@enblock\fi}}%
+      \ecnu@enblock}}%
   \ecnu@cvline[\ecnu@ce@g]{{\fontsize{10.5}{14}\selectfont\ecnu@monthen\ \ecnu@year}}%
   \endgroup
   \restoregeometry

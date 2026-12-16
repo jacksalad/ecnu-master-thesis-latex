@@ -4,7 +4,7 @@
 
 ## 编译第一份 PDF
 
-在本目录打开终端，使用含中文支持和 `gbt7714` 的 TeX Live 或 MiKTeX。Windows 上已使用 TeX Live 2025 验证。执行以下命令，`latexmk` 会调用 XeLaTeX 和 BibTeX，直至目录和引用稳定。
+在本目录打开终端，使用含中文支持、`unicode-math` 和 `gbt7714` 的 TeX Live 或 MiKTeX。Windows 上已使用 TeX Live 2025 验证。执行以下命令，`latexmk` 会调用 XeLaTeX 和 BibTeX，直至目录和引用稳定。
 
 ```sh
 latexmk -xelatex main.tex
@@ -26,9 +26,11 @@ latexmk -xelatex main.tex
 
 ### 常用设置
 
+- **公式字体**　在 `meta.tex` 的 `\ECNUsetup` 中设置 `math-font={word}`（默认，Cambria Math）或 `math-font={latex}`（New Computer Modern Math）。也可以直接填写本机可用的 OpenType 数学字体族名，例如 `math-font={DejaVu Math TeX Gyre}`。行内和行间公式会一起切换。找不到指定字体时自动切换到 LaTeX 风格，缺少 New Computer Modern Math 时使用 Latin Modern Math。
+- **英文封面**　`titleen` 中的长题名自动换行，每行下划线与该行文字等宽。院系、导师等信息留空时仍保留填写横线。
 - **专业学位**　在 `meta.tex` 将 `degtype` 改成 `professional`，在中英文设置中分别填写 `category` 和 `field`。学术学位使用 `academic`。
 - **长题目**　在中文 `title` 中用 `|` 指定断行，例如 `title={题目第一行|题目第二行}`。题名首行与“论文题目”共用基线。
-- **目录和引文**　`toc-style={simple}` 使用简式编号，`official` 使用样张形式。`\ECNUcitestyle{super}` 为上标引文，`inline` 为行内引文。
+- **目录和引文**　默认的 `toc-style={numeric}` 在目录中使用 `1`、`1.1`、`1.1.1`。如需中文章号，选择 `simple`。如需样张中的双编号，选择 `official`。`\ECNUcitestyle{super}` 为上标引文，`inline` 为行内引文。
 - **盲审**　`blind=true` 会隐去封面作者、导师和 PDF 作者字段。学号、委员会名单、正文和自引由作者按本次送审要求核对。
 
 ## 二次开发
